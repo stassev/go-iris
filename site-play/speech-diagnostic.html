@@ -1,0 +1,315 @@
+<!-- Copyright (C) 2026 Svetlin Tassev. SPDX-License-Identifier: GPL-3.0-or-later -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Go Board Fellow — Speech and Microphone Diagnostics</title>
+  <style>
+    :root { color-scheme: light dark; font: 16px/1.5 system-ui, sans-serif; }
+    body { max-width: 860px; margin: 2rem auto; padding: 0 1rem 3rem; }
+    h1 { font-size: 1.55rem; }
+    h2 { font-size: 1.2rem; margin-top: 1.7rem; }
+    .note, .panel { padding: .85rem 1rem; border: 1px solid #8888; border-radius: .65rem; margin: 1rem 0; }
+    .note { background: color-mix(in srgb, CanvasText 5%, Canvas); }
+    button, select { font: inherit; padding: .55rem .8rem; margin: .3rem .4rem .3rem 0; }
+    button { cursor: pointer; }
+    button:disabled { cursor: not-allowed; opacity: .55; }
+    #environment, #mic-meta, #mic-reading { overflow-wrap: anywhere; }
+    #status { font-weight: 650; margin: .8rem 0; }
+    #mic-bar-wrap { height: 1.1rem; border: 1px solid #8889; border-radius: 1rem; overflow: hidden; margin: .6rem 0; }
+    #mic-bar { height: 100%; width: 0%; background: #2e9d63; transition: width 70ms linear; }
+    #log { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 13rem; max-height: 48vh; overflow: auto; border: 1px solid #8888; border-radius: .6rem; padding: 1rem; }
+    #transcript { min-height: 2.8rem; padding: .65rem; border: 1px dashed #8888; border-radius: .5rem; overflow-wrap: anywhere; }
+    .small { font-size: .9rem; opacity: .85; }
+    code { overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <h1>Speech and microphone diagnostics</h1>
+  <p>This page separates three things that are easy to confuse: microphone audio reaching the browser, browser speech-boundary detection, and actual speech-to-text results.</p>
+  <div class="note">
+    <strong>Privacy:</strong> the microphone-level test processes samples locally in this page and does not record or upload them. The SpeechRecognition tests leave engine selection to the browser: it may use on-device processing or send audio to a remote provider. Chromium can select its on-device SODA engine even when this page requests browser-selected processing. To test the known-working online path on Linux Chromium, use <code>--disable-features=OnDeviceWebSpeech</code> or the <a href="../tools/launch_chromium_speech.sh" download>downloadable launcher</a>. After downloading, run it from a terminal and pass the published site URL if applicable. It uses a separate persistent Chromium profile. That workaround sends speech audio to Google's recognition service. The transcript is displayed on this page and is not sent to the Go Board Fellow Python server.
+  </div>
+  <p id="environment"></p>
+
+  <section class="panel" aria-labelledby="mic-heading">
+    <h2 id="mic-heading">1. Check the actual microphone signal</h2>
+    <p>Run this first, speak at normal volume, and watch the meter. Stop this test before starting speech recognition.</p>
+    <label for="mic-device">Input device: </label>
+    <select id="mic-device"><option value="">System default</option></select>
+    <div id="mic-bar-wrap" role="meter" aria-label="Microphone input level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="mic-bar"></div></div>
+    <p id="mic-reading">No microphone sample is being measured.</p>
+    <p id="mic-meta" class="small"></p>
+    <button id="mic-start" type="button">Start microphone level test</button>
+    <button id="mic-stop" type="button" disabled>Stop level test</button>
+    <p class="small">The meter reports RMS and peak signal levels in dBFS. A moving meter confirms that audio samples reach the page; it does not by itself prove that the speech-recognition service can use them.</p>
+  </section>
+
+  <section class="panel" aria-labelledby="speech-heading">
+    <h2 id="speech-heading">2. Test browser speech recognition</h2>
+    <p>Stop the microphone-level test first. Click one of the modes, say <strong>“Next”</strong>, then stop talking and wait 3–5 seconds. Do not press Stop before that pause has elapsed.</p>
+    <div>
+      <button id="start-live" type="button">Test one phrase (show live words)</button>
+      <button id="start-app" type="button">Test app settings (continuous, final only)</button>
+      <button id="speech-stop" type="button" disabled>Stop speech test</button>
+      <button id="clear" type="button">Clear log</button>
+    </div>
+    <p id="status" role="status">Not listening.</p>
+    <p><strong>Transcript:</strong></p>
+    <div id="transcript" aria-live="polite">No words received yet.</div>
+    <p class="small" id="mode-info">No speech test has been started.</p>
+    <h2>Event log</h2>
+    <pre id="log" aria-live="polite"></pre>
+  </section>
+
+  <script type="module">
+    const $ = selector => document.querySelector(selector);
+    const env = $('#environment');
+    const API = window.SpeechRecognition || window.webkitSpeechRecognition;
+    env.textContent = `Secure context: ${window.isSecureContext ? 'yes' : 'no'} · SpeechRecognition API: ${API ? 'available' : 'not available'} · MediaDevices: ${navigator.mediaDevices?.getUserMedia ? 'available' : 'not available'} · ${navigator.userAgent}`;
+
+    const log = $('#log');
+    const status = $('#status');
+    const transcript = $('#transcript');
+    const modeInfo = $('#mode-info');
+    const speechStop = $('#speech-stop');
+    const liveStart = $('#start-live');
+    const appStart = $('#start-app');
+    const micStart = $('#mic-start');
+    const micStop = $('#mic-stop');
+    const micDevice = $('#mic-device');
+    const micBar = $('#mic-bar');
+    const micBarWrap = $('#mic-bar-wrap');
+    const micReading = $('#mic-reading');
+    const micMeta = $('#mic-meta');
+
+    let recognition = null;
+    let speechActive = false;
+    let meterStream = null;
+    let audioContext = null;
+    let analyser = null;
+    let meterSource = null;
+    let meterFrame = null;
+    let meterBuffer = null;
+
+    function write(message) {
+      const stamp = new Date().toLocaleTimeString();
+      log.textContent += `[${stamp}] ${message}\n`;
+      log.scrollTop = log.scrollHeight;
+    }
+    function dbfs(value) {
+      return value > 0 ? (20 * Math.log10(value)).toFixed(1) : '-inf';
+    }
+    function setMeterButtons(active) {
+      micStart.disabled = active || !navigator.mediaDevices?.getUserMedia;
+      micStop.disabled = !active;
+      micDevice.disabled = active;
+    }
+    async function refreshDevices() {
+      if (!navigator.mediaDevices?.enumerateDevices) return;
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const inputs = devices.filter(device => device.kind === 'audioinput');
+        const selected = micDevice.value;
+        micDevice.replaceChildren(new Option('System default', ''));
+        for (const [index, device] of inputs.entries()) {
+          const label = device.label || `Microphone ${index + 1} (browser hides device name until permission)`;
+          micDevice.add(new Option(label, device.deviceId));
+        }
+        if ([...micDevice.options].some(option => option.value === selected)) micDevice.value = selected;
+      } catch (error) {
+        micMeta.textContent = `Could not list input devices: ${error.name}: ${error.message}`;
+      }
+    }
+    function updateMeter() {
+      if (!analyser || !meterBuffer) return;
+      analyser.getFloatTimeDomainData(meterBuffer);
+      let sumSquares = 0;
+      let peak = 0;
+      for (const sample of meterBuffer) {
+        sumSquares += sample * sample;
+        peak = Math.max(peak, Math.abs(sample));
+      }
+      const rms = Math.sqrt(sumSquares / meterBuffer.length);
+      const peakDb = dbfs(peak);
+      const rmsDb = dbfs(rms);
+      const display = Math.max(0, Math.min(100, rms * 500));
+      micBar.style.width = `${display}%`;
+      micBarWrap.setAttribute('aria-valuenow', String(Math.round(display)));
+      const quality = rms < 0.0005 ? 'near digital silence' : rms < 0.004 ? 'very quiet' : rms < 0.04 ? 'normal speech-level signal' : 'strong signal';
+      micReading.textContent = `RMS ${rmsDb} dBFS · peak ${peakDb} dBFS · ${quality}`;
+      meterFrame = requestAnimationFrame(updateMeter);
+    }
+    async function startMeter() {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        micReading.textContent = 'getUserMedia is unavailable in this browser/context.';
+        return;
+      }
+      if (speechActive) {
+        micReading.textContent = 'Stop the speech-recognition test first.';
+        return;
+      }
+      stopMeter();
+      const constraints = {
+        audio: {
+          ...(micDevice.value ? { deviceId: { exact: micDevice.value } } : {}),
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false
+        }
+      };
+      try {
+        meterStream = await navigator.mediaDevices.getUserMedia(constraints);
+        const track = meterStream.getAudioTracks()[0];
+        audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        await audioContext.resume();
+        meterSource = audioContext.createMediaStreamSource(meterStream);
+        analyser = audioContext.createAnalyser();
+        analyser.fftSize = 2048;
+        meterBuffer = new Float32Array(analyser.fftSize);
+        meterSource.connect(analyser);
+        const settings = track?.getSettings?.() ?? {};
+        const label = track?.label || 'browser-selected input';
+        micMeta.textContent = `Capturing: ${label} · sample rate ${settings.sampleRate ?? audioContext.sampleRate} Hz · channels ${settings.channelCount ?? 'unknown'} · echo cancellation ${settings.echoCancellation ?? 'unknown'} · noise suppression ${settings.noiseSuppression ?? 'unknown'} · automatic gain ${settings.autoGainControl ?? 'unknown'}`;
+        write(`MIC START: ${label}`);
+        write(`MIC SETTINGS: ${JSON.stringify(settings)}`);
+        setMeterButtons(true);
+        await refreshDevices();
+        updateMeter();
+      } catch (error) {
+        micReading.textContent = `MICROPHONE FAILED: ${error.name}: ${error.message}`;
+        micMeta.textContent = 'Check the site microphone permission and selected input device.';
+        write(`MIC ERROR: ${error.name}: ${error.message}`);
+        stopMeter();
+      }
+    }
+    function stopMeter() {
+      if (meterFrame !== null) cancelAnimationFrame(meterFrame);
+      meterFrame = null;
+      try { meterSource?.disconnect(); } catch {}
+      meterSource = null;
+      analyser = null;
+      meterBuffer = null;
+      if (meterStream) for (const track of meterStream.getTracks()) track.stop();
+      meterStream = null;
+      if (audioContext) void audioContext.close().catch(() => {});
+      audioContext = null;
+      setMeterButtons(false);
+      micBar.style.width = '0%';
+      micBarWrap.setAttribute('aria-valuenow', '0');
+    }
+
+    function setSpeechButtons(active) {
+      speechActive = active;
+      liveStart.disabled = active || !API;
+      appStart.disabled = active || !API;
+      speechStop.disabled = !active;
+    }
+    function startSpeech(mode) {
+      if (!API) {
+        status.textContent = 'SpeechRecognition is not available in this browser.';
+        write('SpeechRecognition API unavailable');
+        return;
+      }
+      if (meterStream) {
+        status.textContent = 'Stop the microphone-level test before starting speech recognition.';
+        return;
+      }
+      stopSpeech(false);
+      const instance = new API();
+      const appCompatible = mode === 'app';
+      instance.lang = 'en-US';
+      instance.continuous = appCompatible;
+      instance.interimResults = !appCompatible;
+      // Deliberately leave maxAlternatives and processLocally at browser defaults.
+      let sawSpeech = false;
+      let gotResult = false;
+      transcript.textContent = 'No words received yet.';
+      modeInfo.textContent = appCompatible
+        ? 'App-compatible settings: continuous=true, interimResults=false, lang=en-US. Results are shown only when final.'
+        : 'One-phrase diagnostic: continuous=false, interimResults=true, lang=en-US. Interim words should appear while you speak; a final result should follow a pause.';
+      write(`MODE: ${modeInfo.textContent}`);
+      instance.onstart = () => {
+        setSpeechButtons(true);
+        status.textContent = 'Recognition started. Say “Next”, pause, and wait for a result.';
+        write('start');
+      };
+      instance.onaudiostart = () => write('audiostart — recognition service opened microphone capture');
+      instance.onsoundstart = () => write('soundstart — browser detected sound (not necessarily speech)');
+      instance.onsoundend = () => write('soundend — browser stopped detecting sound');
+      instance.onspeechstart = () => {
+        sawSpeech = true;
+        write('speechstart — recognition service classified incoming sound as speech');
+        status.textContent = 'Speech activity detected. Waiting for words…';
+      };
+      instance.onspeechend = () => write('speechend — recognition service reports speech has stopped');
+      instance.onaudioend = () => write('audioend');
+      instance.onresult = event => {
+        gotResult = true;
+        for (let i = event.resultIndex ?? 0; i < event.results.length; i++) {
+          const result = event.results[i];
+          const text = String(result?.[0]?.transcript ?? '').trim();
+          const confidence = Number.isFinite(result?.[0]?.confidence) ? ` · confidence ${result[0].confidence.toFixed(3)}` : '';
+          write(`${result.isFinal ? 'FINAL RESULT' : 'INTERIM RESULT'}: ${text || '(empty transcript)'}${confidence}`);
+          if (text) transcript.textContent = `${result.isFinal ? 'Final' : 'Interim'}: ${text}`;
+          status.textContent = result.isFinal ? `Recognized: “${text}”` : `Hearing: “${text}”`;
+        }
+      };
+      instance.onnomatch = () => {
+        gotResult = true;
+        write('nomatch — service returned no recognized words for the speech');
+        status.textContent = 'Speech processed, but no matching words were returned.';
+      };
+      instance.onerror = event => {
+        write(`ERROR: ${event.error || 'unknown'}${event.message ? ` · ${event.message}` : ''}`);
+        status.textContent = `Speech service error: ${event.error || 'unknown'}`;
+      };
+      instance.onend = () => {
+        write('end — recognition service disconnected');
+        if (sawSpeech && !gotResult)
+          write('DIAGNOSIS: speech activity was classified, but no interim/final result or nomatch event was returned.');
+        else if (!sawSpeech && !gotResult)
+          write('DIAGNOSIS: no speechstart or recognition result was returned.');
+        status.textContent = sawSpeech && !gotResult
+          ? 'Speech activity was detected, but the service returned no transcript.'
+          : gotResult ? 'Recognition session ended; see transcript above.' : 'Recognition session ended without detecting speech.';
+        setSpeechButtons(false);
+        recognition = null;
+      };
+      recognition = instance;
+      setSpeechButtons(true);
+      try {
+        instance.start();
+        status.textContent = 'Starting recognition…';
+        write('recognition.start() called directly from the button click');
+      } catch (error) {
+        write(`START FAILED: ${error.name}: ${error.message}`);
+        status.textContent = `Could not start: ${error.name}: ${error.message}`;
+        setSpeechButtons(false);
+        recognition = null;
+      }
+    }
+    function stopSpeech(userInitiated = true) {
+      const current = recognition;
+      if (!current) return;
+      recognition = null;
+      setSpeechButtons(false);
+      try { current.stop(); } catch {}
+      if (userInitiated) {
+        status.textContent = 'Stop requested. Waiting for any final result from captured audio…';
+        write('stop() called by user; waiting for final result/end');
+      }
+    }
+
+    micStart.addEventListener('click', startMeter);
+    micStop.addEventListener('click', () => { stopMeter(); write('MIC STOP: local level meter stopped; no audio was recorded.'); });
+    liveStart.addEventListener('click', () => startSpeech('live'));
+    appStart.addEventListener('click', () => startSpeech('app'));
+    speechStop.addEventListener('click', () => stopSpeech(true));
+    $('#clear').addEventListener('click', () => { log.textContent = ''; });
+    if (!API) write('This browser does not expose SpeechRecognition or webkitSpeechRecognition.');
+    void refreshDevices();
+  </script>
+</body>
+</html>

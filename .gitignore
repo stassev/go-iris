@@ -1,0 +1,50 @@
+# Copyright (C) 2026 Svetlin Tassev. SPDX-License-Identifier: GPL-3.0-or-later
+.venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+.env
+/data/
+/runs/
+/cache/
+artifacts/**
+!artifacts/.gitkeep
+training/data/
+training/runs/
+training/.cache/
+*.tmp
+/dist/
+# Trained .pt and .onnx files are intentionally NOT ignored: publish them
+# when releasing the openly licensed model weights. Keep generated caches/data
+# outside version control, but commit model weights and their metadata together.
+
+# Generated Browser KataGo compiler outputs, downloaded network and build diagnostics.
+# Recreate with ./tools/setup_browser_katago.sh; never accidentally commit these binaries.
+build-logs/
+site-browser/engine/*.wasm
+site-browser/engine/kataeval-mt.js
+site-browser/engine/kata-worker.js
+site-browser/engine/model-*.bin.gz
+site-browser/engine/model-*.txt.gz
+site-browser/engine/engine-assets.json
+site-browser/engine/SOURCE-COMMIT.txt
+site-browser/engine/UPSTREAM-LICENSE.txt
+site-browser/engine/NETWORK-LICENSE-CC0.txt
+
+site-browser/engine/b18c384nbt-humanv0.bin.gz
+site-browser/engine/HUMAN-SL-NETWORK-LICENSE.txt
+# Generated browser KataGo runtime/assets
+site-browser/engine/*
+!site-browser/engine/.gitkeep
+!site-browser/engine/README.md
+site-play/engine/*
+!site-play/engine/.gitkeep
+
+# Local editor, test and build output.
+node_modules/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.log
+.DS_Store

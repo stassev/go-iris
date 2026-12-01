@@ -1,0 +1,191 @@
+<!-- Copyright (C) 2026 Svetlin Tassev. SPDX-License-Identifier: GPL-3.0-or-later -->
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="GO IRIS recognizes Go positions from board photographs or a live camera, lets you correct the detected stones, and supports SGF review with Browser KataGo.">
+  <title>GO IRIS — Physical-board Recognition</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <div class="eyebrow">GO IRIS · PHYSICAL-BOARD RECOGNITION</div>
+      <h1>GO IRIS</h1>
+      <p>Recognize a physical Go position from a photograph or live camera, correct the detected board, keep branched SGF records, and analyze or play with Browser KataGo. Optional OGS live play is also available.</p>
+    </div>
+    <div class="topbar-actions">
+    <div id="runtimeStatus" class="status pending" role="status" aria-live="polite">Loading browser runtime…</div>
+      <a class="tip-link" href="https://donate.stripe.com/eVa6pK4XQ5Qg6vmbII" target="_blank" rel="noopener noreferrer" aria-label="Leave a Tip for GO IRIS">Leave a Tip</a>
+    </div>
+  </header>
+  <main>
+    <section class="panel">
+      <div class="heading"><b>1</b><div><h2>Choose a photograph</h2><p>Upload a photo or use the camera. Camera access requires HTTPS.</p></div></div>
+      <div class="controls">
+        <label class="button file" for="imageFile">Upload photograph</label>
+        <input id="imageFile" type="file" accept="image/*" capture="environment" hidden>
+        <button id="cameraButton" class="secondary">Use camera</button>
+        <label class="select-label" for="cameraSelect">Camera
+          <select id="cameraSelect"><option value="">Default / rear camera</option></select>
+        </label>
+        <button id="stopCameraButton" class="secondary" disabled>Stop camera</button>
+        <label class="select-label">Board size
+          <select id="boardSize"><option value="auto" selected>Automatic (network suggestion)</option><option value="19">19 × 19</option><option value="13">13 × 13</option><option value="9">9 × 9</option></select>
+        </label>
+        <div class="adjustment-controls" aria-label="Photograph adjustments">
+          <label class="select-label adjustment-label" for="whiteBalanceTemperature">Target white balance (K)
+            <input id="whiteBalanceTemperature" type="number" min="0" max="7000" step="1" value="5500" inputmode="numeric" aria-describedby="whiteBalanceNote">
+          </label>
+          <label class="select-label adjustment-label" for="exposureCompensation">Exposure compensation (EV)
+            <input id="exposureCompensation" type="number" min="-4" max="2" step="0.1" value="-0.2" inputmode="decimal" aria-describedby="exposureNote">
+          </label>
+        </div>
+      </div>
+      <p class="note" id="whiteBalanceNote">Enter any integer from 3500 to 7000 K. Use 0 to disable correction. You can change the target before any photo, including during a physical game; each new detection uses the currently selected value. White balance is estimated from board-surface patches after rectification; it affects stone-colour classification, not grid detection. The correction is deliberately capped to protect naturally orange/red wood and fades smoothly in deep shadows. Without a neutral reference, board colour and illumination cannot be perfectly separated. Default: 5500 K. Your choice is saved in this browser.</p>
+      <p class="note" id="exposureNote">Default: −0.2 EV. Adjust between −4.0 and +2.0 EV; negative values darken the photograph. Compensation is applied to imported and captured images before both grid and stone recognition, and the setting is saved in this browser. Partly clipped highlights are reconstructed from the surviving channels and local color relationships. Fully clipped patches are estimated from nearby smooth boundary pixels when possible; if no usable boundary survives, the original detail is permanently lost.</p>
+      <div id="cameraWrap" hidden><video id="cameraVideo" autoplay playsinline muted></video><button id="captureButton" class="primary">Capture</button></div>
+      <div class="workarea">
+        <div class="photo-box" id="photoBox">
+          <div class="photo-stage" id="photoStage" hidden>
+            <canvas id="photoCanvas" aria-label="Photograph. Click to add one of four approximate ROI points; drag numbered handles to refine them."></canvas>
+            <canvas id="roiOverlay" aria-hidden="true"></canvas>
+            <canvas id="manualGridOverlay" aria-label="Manual Go grid. Drag yellow corner handles and cyan edge-intersection handles to fit perspective and lens distortion." hidden></canvas>
+          </div>
+          <div id="roiLoupe" class="photo-loupe" hidden aria-hidden="true">
+            <div class="loupe-heading"><strong>4× DETAIL</strong><span id="loupeLabel">POINT PREVIEW</span></div>
+            <canvas id="loupeCanvas" width="176" height="176"></canvas>
+            <div class="loupe-foot">Crosshair marks the nearest editable point or active drag handle</div>
+          </div>
+          <div id="emptyPreview">Upload a board photograph to begin.</div>
+        </div>
+        <aside>
+          <h3>2. Select the board region</h3>
+          <p>Click <strong>four approximate points around the board area</strong>, in any order. The polygon marks the region to keep sharp; it is not a board-edge measurement and is <em>not</em> used as the grid corners. If automatic fitting fails or is declined, you can place the actual grid manually below. If an accepted automatic grid still looks wrong, use **Adjust grid manually** from the result view.</p>
+          <ol><li>Click around the board, including the outer grid lines and stones.</li><li>Leave a little margin; the four points need not be precise.</li><li>The 19.34.3 detector finds the actual intersections and estimates camera geometry automatically.</li></ol>
+          <div class="controls wrap"><button id="undoRoi" class="secondary" disabled>Undo last</button><button id="clearRoi" class="quiet" disabled>Clear ROI</button><button id="useWholePhoto" class="secondary" disabled>Use whole photograph</button></div>
+          <p id="roiStatus" class="note">Click four approximate points around the board. Drag a numbered point any time to adjust it. Hover for a magnified placement preview.</p>
+          <button id="processButton" class="primary process" disabled>Detect grid and stones</button>
+          <button id="manualGridButton" class="secondary process" disabled>Hand-draw grid, then detect stones</button>
+          <button id="blankGameButton" class="secondary process">Open an empty board for play or analysis</button>
+          <p class="note">Board size defaults to the detector's suggestion; you can override it above. Inference runs locally with ONNX Runtime Web/WASM. Your photograph and model weights stay in this browser.</p>
+        </aside>
+      </div>
+      <section id="manualGridPanel" class="manual-grid-panel" hidden>
+        <div class="manual-grid-heading">
+          <div><h3>Manual grid calibration</h3><p>Use this when automatic calibration fails, is declined as ambiguous, or the fitted lattice visibly disagrees with the photograph. The drawn grid must follow the <strong>outermost physical grid intersections</strong>, not the wooden board edge.</p></div>
+          <label class="select-label">Grid size
+            <select id="manualGridSize"><option value="19">19 × 19</option><option value="13">13 × 13</option><option value="9">9 × 9</option></select>
+          </label>
+        </div>
+        <div class="manual-grid-guide">
+          <span><i class="handle-key corner"></i><strong>4 yellow corner controls</strong> — align with the four outermost physical grid intersections.</span>
+          <span><i class="handle-key distortion"></i><strong>16 cyan edge controls (T1–T4, R1–R4, B1–B4, L1–L4)</strong> — align each with its labeled physical edge intersection. Their positions jointly constrain perspective and radial/tangential lens distortion; curved photographed edges need not be straight. Hover or drag a handle to see that exact editable point in the 4× magnifier.</span>
+        </div>
+        <p id="manualGridStatus" class="note">Start the manual grid to place and adjust all twenty controls. The complete curved grid is drawn live over the photograph. Drag a handle in its 4× magnifier for fine movement. Manual controls are retained when you cancel or run detection; only Reset manual grid discards them. Reset camera distortion keeps all four corners fixed and straightens the grid boundaries.</p>
+        <div class="controls wrap">
+          <button id="startManualGrid" class="secondary">Reset manual grid</button>
+          <button id="resetCameraButton" class="secondary">Reset camera distortion</button>
+          <button id="useManualGrid" class="primary" disabled>Use this grid and detect stones</button>
+          <button id="cancelManualGrid" class="quiet">Cancel manual grid</button>
+        </div>
+      </section>
+      <div id="progress" hidden><span class="spinner"></span><span id="progressText">Running models…</span></div>
+      <div id="errorBox" class="error" role="alert" aria-live="assertive" hidden></div>
+    </section>
+
+    <section class="panel" id="resultPanel" hidden>
+      <div class="heading"><b>3</b><div><h2>Review, play and correct the position</h2><p id="boardInstruction">Click a board intersection to cycle empty → black → white. Uncertain intersections are highlighted.</p></div></div>
+      <div class="results">
+        <div><div class="result-head"><strong id="boardTitle">Detected position</strong><div class="controls"><button id="adjustManualGrid" class="secondary" hidden>Adjust grid manually</button><button id="resetBoard" class="quiet">Reset prediction</button></div></div><canvas id="boardCanvas" width="760" height="760"></canvas></div>
+        <div><h3>ASCII position</h3><pre id="asciiOutput"></pre><div class="controls wrap"><button id="copyAscii" class="secondary">Copy ASCII</button><button id="downloadAscii" class="secondary">Download safe .txt</button><button id="downloadRawAscii" class="secondary">Download raw .txt</button></div><h3>SGF position</h3><p class="note">A game SGF preserves the full move tree, including branches. Before starting, correct the stones on the board; the corrected position becomes the SGF root when you start.</p><button id="downloadSgf" class="primary">Download .sgf</button><p id="resultNotes" class="note"></p></div>
+      </div>
+      <section id="gamePanel" class="game-panel" hidden>
+        <div class="game-heading"><div><h3>Analyze, play or record</h3><p>Browser KataGo and optional Human SL run locally in a Web Worker on this device. You can also record two-player games, import/export SGF, or connect directly to an existing live OGS game and play it here.</p></div></div>
+        <div class="game-controls">
+          <label class="select-label">Game mode<select id="playMode"><option value="browser" selected>Play against Browser KataGo</option><option value="record">Record both players (no engine)</option></select></label>
+          <label class="select-label">I play
+            <select id="humanColor"><option value="B">Black</option><option value="W">White</option></select>
+          </label>
+          <label class="select-label">First to move
+            <select id="firstToMove"><option value="B">Black</option><option value="W">White</option></select>
+          </label>
+        </div>
+        <div id="browserEngineOptions" class="browser-engine-options">
+          <label class="select-label">Opponent style
+            <select id="browserOpponentStyle"><option value="standard" selected>Standard KataGo · search strength presets</option><option value="human">Human SL · imitate a selected rank</option></select>
+          </label>
+          <div id="browserStrengthWrap" class="browser-engine-subgroup">
+          <label class="select-label">Playing-strength preset
+            <select id="browserStrength"><option value="beginner">Beginner · very light and varied</option><option value="casual">Casual · light</option><option value="club" selected>Club · moderate</option><option value="strong">Strong · heavier search</option><option value="maximum">Maximum · no preset weakening</option></select>
+          </label>
+          </div>
+          <div id="humanSLControls" class="browser-engine-subgroup human-sl-controls" hidden>
+            <label class="select-label">Human-style rank
+              <select id="humanSLRank">
+                <option>20k</option><option>19k</option><option>18k</option><option>17k</option><option>16k</option><option>15k</option><option>14k</option><option>13k</option><option>12k</option><option>11k</option><option>10k</option><option>9k</option><option>8k</option><option>7k</option><option>6k</option><option value="5k" selected>5k</option><option>4k</option><option>3k</option><option>2k</option><option>1k</option><option>1d</option><option>2d</option><option>3d</option><option>4d</option><option>5d</option><option>6d</option><option>7d</option><option>8d</option><option>9d</option>
+              </select>
+            </label>
+            <label class="select-label">Opening style
+              <select id="humanSLEra"><option value="modern" selected>Modern · post-AlphaZero</option><option value="preaz">Pre-AlphaZero</option></select>
+            </label>
+            <p class="human-sl-note">Experimental: this uses KataGo’s upstream Human SL network and rank-profile API; it is not a copy of BadukAI’s APK or a verified bit-identical dump of its bundled weights. The separate 18-block model (about 99 MB compressed) is fetched only when first used and then cached in this browser. It requires the CPU/Eigen backend because its rank conditioning uses SGF metadata. Its move policy imitates recorded human games; it is not a guarantee of exact Kyu/Dan playing strength. Human SL needs substantially more memory than standard KataGo and may not fit on low-memory phones. The real compiled-WASM path must be validated on your browser/device; a standard KataGo search guards against premature passes.</p>
+          </div>
+          <label class="select-label">Search visit budget
+            <input id="browserVisits" type="number" min="1" max="100000" step="50" value="600">
+          </label>
+          <label class="select-label">Thinking-time limit (ms)
+            <input id="browserTimeMs" type="number" min="1000" max="300000" step="1000" value="30000">
+          </label>
+          <label class="select-label">Search threads
+            <input id="browserThreads" type="number" min="1" max="8" step="1" value="2">
+          </label>
+        </div>
+        <p id="engineStatus" class="note" role="status" aria-live="polite">Browser KataGo runs locally after its threaded WebAssembly engine and 10-block network have been built and deployed in the engine/ folder. Human SL is an optional second model, downloaded only when selected. No account or remote engine service is involved.</p>
+        <div class="controls wrap">
+          <button id="startGame" class="primary">Start game from this position</button>
+          <button id="importSgfButton" class="secondary">Import SGF game</button>
+          <input id="sgfFile" type="file" accept=".sgf,application/x-go-sgf,text/plain" hidden>
+          <button id="engineMove" class="secondary" disabled>Get engine move</button>
+          <button id="analyzeBrowserKataGo" class="secondary" disabled>Analyze selected position with Browser KataGo</button>
+          <button id="humanPass" class="secondary" disabled>Pass</button>
+          <button id="undoGameMove" class="quiet" disabled>Back one move (keep branch)</button>
+          <label class="select-label">Game tree position<select id="gameNodeSelect" disabled><option value="">Start a game to navigate branches</option></select></label>
+          <button id="downloadGameSgf" class="secondary" disabled>Download game SGF</button>
+        </div>
+        <section class="online-provider-panel">
+          <h4>Connect to a live OGS game</h4>
+          <p class="note">Connect this static website directly to an existing live OGS game. Register a <strong>Public OAuth application</strong> with Authorization Code + PKCE and the <code>read write</code> scopes. The redirect URI must exactly match this page URL (including path). Each player signs in and approves access on OGS; no OGS password or client secret is collected. The website host does not relay game traffic.</p>
+          <div class="game-controls">
+            <label class="select-label">OGS public OAuth client ID<input id="ogsClientId" type="text" autocomplete="off" spellcheck="false" placeholder="Set ogsClientId in config.js or paste it here"></label>
+            <label class="select-label">Existing OGS game URL<input id="ogsConnectUrl" type="url" placeholder="https://online-go.com/game/12345678"></label>
+          </div>
+          <div class="controls wrap"><button id="connectOgs" class="secondary">Connect to OGS game</button><button id="disconnectOgs" class="quiet" disabled>Disconnect OGS</button><button id="logoutOgs" class="quiet">Forget OGS authorization</button></div>
+          <p id="ogsStatus" class="note" role="status" aria-live="polite">Not connected to OGS. Connecting requires your approval on OGS; the site uses OAuth authorization code with PKCE.</p>
+          <p class="note"><a href="https://online-go.com/oauth2/applications/" target="_blank" rel="noopener noreferrer">Register/manage an OGS OAuth application</a> · <a href="https://forums.online-go.com/" target="_blank" rel="noopener noreferrer">OGS developer community</a></p>
+        </section>
+        <p id="gameStatus" class="game-status" role="status" aria-live="polite">Correct the detected stones before starting, or import an existing SGF. Offline game variations remain editable; OGS games synchronize their live main line with the server.</p>
+        <p class="note">Once the generated engine assets are deployed in the engine/ folder, Browser KataGo downloads the standard network from this static site and performs search locally in a threaded Web Worker. The optional Human SL network is fetched only when selected and is cached after its SHA-256 is verified. Both networks and engine compute remain on the visitor's device. No engine account, developer token, paid engine service or project application server is involved. Threaded search requires HTTPS plus COOP: same-origin and COEP: require-corp response headers. OGS is an optional visitor-authorized live-play connection: the site receives authoritative game updates and sends only the moves and passes the visitor chooses to play in that live game. Game records can be downloaded as SGF for use with any compatible tool.</p>
+      </section>
+    </section>
+
+    <section class="panel" id="debugPanel" hidden>
+      <div class="heading"><b>4</b><div><h2>Debug images</h2><p>ROI preprocessing, neural heatmap, fitted full-grid lattice, Brown–Conrady rectification, state overlay and occlusion evidence.</p></div></div>
+      <div id="debugGallery" class="gallery"></div>
+      <details><summary>Model and calibration report</summary><pre id="report"></pre></details>
+    </section>
+
+    <section class="panel">
+      <div class="heading"><b>i</b><div><h2>Browser model files</h2><p>Four ONNX files are generated from your existing PyTorch checkpoints. Image inference runs locally in this browser.</p></div></div>
+      <div id="modelStatus" class="models"><p>Checking model manifest…</p></div>
+      <p class="note">The browser runs the automatic 19.34.3-style pipeline: ROI blur/crop, heatmap peak extraction, complete-lattice hypotheses, one-to-one matching, robust homography and Brown–Conrady distortion fitting, residual reseeding, integer-origin/pitch search, D4 deduplication, ambiguity rejection, fitted rectification and camera-aware stone classification. If automatic calibration fails, the manual editor lets you place four outer corners and sixteen edge-intersection controls; the fitted projective + Brown–Conrady camera model then drives the same state-classifier preprocessing. The browser uses OpenCV-style area/cubic resizing, float32 subpixel remap coordinates and 1/32-pixel cubic sampling. Its JS geometry fitting and browser Gaussian ROI blur remain independent implementations, so check real-photo parity against the Python reference.</p>
+    </section>
+  </main>
+  <footer>Go-Board-Fellow-NN · GPL-3.0-or-later · Copyright © 2026 Svetlin Tassev · Browser-based board inference, KataGo analysis/play and optional live OGS play</footer>
+  <script src="config.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

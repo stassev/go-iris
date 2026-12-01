@@ -1,0 +1,129 @@
+<!-- Copyright (C) 2026 Svetlin Tassev. SPDX-License-Identifier: GPL-3.0-or-later -->
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Go-Board-Fellow-NN</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <div class="eyebrow">PHYSICAL BOARD RECOGNITION</div>
+      <h1>Go-Board-Fellow-NN</h1>
+      <p class="subtitle">Photograph a Go board, detect its grid and stones, review the result, and export ASCII or SGF.</p>
+    </div>
+    <div id="apiStatus" class="status-pill pending" role="status" aria-live="polite">Checking model server…</div>
+  </header>
+
+  <main>
+    <section class="panel setup-panel">
+      <div class="section-heading"><span class="step">1</span><div><h2>Capture the board</h2><p>Upload a photograph or capture one with your camera.</p></div></div>
+      <div class="toolbar wrap">
+        <label class="file-button" for="imageFile">Upload image</label>
+        <input id="imageFile" type="file" accept="image/*" capture="environment" hidden>
+        <button id="cameraButton" class="secondary">Use camera</button>
+        <button id="stopCameraButton" class="secondary" disabled>Stop camera</button>
+        <label class="select-label">Board size
+          <select id="boardSize"><option value="19">19 × 19</option><option value="13">13 × 13</option><option value="9">9 × 9</option></select>
+        </label>
+      </div>
+      <div id="cameraWrap" class="camera-wrap" hidden>
+        <video id="cameraVideo" autoplay playsinline muted></video>
+        <button id="captureButton" class="primary">Capture photo</button>
+      </div>
+      <div class="image-workspace">
+        <div class="preview-wrap" id="photoBox">
+          <div class="photo-stage" id="photoStage" hidden>
+            <canvas id="photoCanvas" aria-label="Photograph. Click to add one of four approximate ROI points; drag numbered handles to refine them."></canvas>
+            <canvas id="roiOverlay" aria-hidden="true"></canvas>
+            <canvas id="manualGridOverlay" aria-label="Manual Go grid: drag the four yellow corner controls and sixteen cyan edge controls onto physical grid intersections" hidden></canvas>
+          </div>
+          <div id="roiLoupe" class="photo-loupe" hidden aria-hidden="true">
+            <div class="loupe-heading"><strong>4× DETAIL</strong><span id="loupeLabel">POINT PREVIEW</span></div>
+            <canvas id="loupeCanvas" width="176" height="176"></canvas>
+            <div class="loupe-foot">Crosshair marks the nearest editable point or active drag handle</div>
+          </div>
+          <div id="emptyPreview" class="empty-preview">Choose an image or take a photo to begin.</div>
+        </div>
+        <aside class="roi-help">
+          <h3>Board-area selection</h3>
+          <p>After an image loads, click four approximate points around the board. This ROI defines the region used for automatic grid detection and helps keep the entire board sharp; it is not the grid itself. If its grid fit is ambiguous, automatic calibration is declined and manual grid calibration becomes available. Cancel ROI selection before detection to analyze the entire photograph without an ROI constraint.</p>
+          <div class="toolbar wrap">
+            <button id="roiButton" class="secondary" disabled>Select ROI (4 clicks)</button>
+            <button id="clearRoiButton" class="quiet" disabled>Clear ROI</button>
+          </div>
+          <p id="roiStatus" class="hint">Upload a photo, then click four approximate board-area points.</p>
+          <button id="processButton" class="primary process" disabled>Detect grid and stones</button>
+          <button id="manualGridButton" class="secondary process" disabled>Hand-draw grid, then detect stones</button>
+          <p class="hint">Manual mode bypasses the neural grid detector, fits the same projective + Brown–Conrady camera model from twenty controls, and then runs the installed stone-classification network.</p>
+        </aside>
+      </div>
+      <section id="manualGridPanel" class="manual-grid-panel" hidden>
+        <div class="manual-grid-heading">
+          <div><h3>Manual grid calibration</h3><p>Align the yellow corner handles with the four outermost physical grid intersections. Then align the sixteen cyan edge controls (T1–T4, R1–R4, B1–B4, L1–L4) with their labeled intersections. The curved grid is fitted live using perspective and Brown–Conrady radial/tangential lens distortion.</p></div>
+          <label class="select-label">Grid size
+            <select id="manualGridSize"><option value="19">19 × 19</option><option value="13">13 × 13</option><option value="9">9 × 9</option></select>
+          </label>
+        </div>
+        <p id="manualGridStatus" class="hint">Place and adjust all twenty controls. The overlaid grid should follow the photographed lines, not the wooden board edge.</p>
+        <div class="toolbar wrap">
+          <button id="startManualGridButton" class="secondary">Reset manual grid</button>
+          <button id="resetCameraButton" class="secondary">Reset camera distortion</button>
+          <button id="useManualGridButton" class="primary" disabled>Use this grid and detect stones</button>
+          <button id="cancelManualGridButton" class="quiet">Cancel manual grid</button>
+        </div>
+      </section>
+      <div id="progress" class="progress" hidden><span class="spinner"></span><span id="progressText">Running 19.34.3 inference…</span></div>
+      <div id="errorBox" class="error" role="alert" aria-live="assertive" hidden></div>
+    </section>
+
+    <section class="panel" id="resultPanel" hidden>
+      <div class="section-heading"><span class="step">2</span><div><h2>Review and correct the board</h2><p>Click an intersection to cycle empty → black → white. This lets you correct uncertain or misclassified stones before export.</p></div></div>
+      <div class="result-layout">
+        <div class="board-column">
+          <div class="board-toolbar">
+            <strong id="boardTitle">Detected board</strong>
+            <button id="resetBoardButton" class="quiet">Reset to prediction</button>
+          </div>
+          <canvas id="boardCanvas" width="760" height="760" aria-label="Editable Go board; click an intersection to change its state"></canvas>
+          <div class="legend"><span><i class="dot black"></i> Black</span><span><i class="dot white"></i> White</span><span><i class="dot empty"></i> Empty</span><span><i class="dot uncertain"></i> Was flagged uncertain</span></div>
+        </div>
+        <div class="exports-column">
+          <h3>ASCII position</h3>
+          <pre id="asciiOutput" class="ascii"></pre>
+          <div class="toolbar wrap">
+            <button id="copyAsciiButton" class="secondary">Copy ASCII</button>
+            <button id="downloadAsciiButton" class="secondary">Download .txt</button>
+          </div>
+          <h3>SGF export</h3>
+          <p class="hint">Exports the current corrected position as an SGF root node. Uncertain points are not encoded specially; review them on the board first.</p>
+          <button id="downloadSgfButton" class="primary">Download .sgf</button>
+          <div id="resultNotes" class="notes"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="debugPanel" hidden>
+      <div class="section-heading"><span class="step">3</span><div><h2>Debug images and diagnostics</h2><p>Inspect the detector's inputs, fitted grid, rectification and state predictions.</p></div></div>
+      <div id="debugGallery" class="debug-gallery"></div>
+      <details class="calibration-details"><summary>Calibration report</summary><pre id="calibrationOutput"></pre></details>
+      <details class="console-details"><summary>Inference log</summary><pre id="logOutput"></pre></details>
+    </section>
+
+    <section class="panel models-panel">
+      <div class="section-heading"><span class="step">i</span><div><h2>Model checkpoints</h2><p>The server loads one shared 19.34.3 grid detector and the selected size-specific stone-state model.</p></div></div>
+      <div id="modelStatus" class="model-status"><p>Model status is loading…</p></div>
+      <button id="refreshModelsButton" class="quiet">Refresh model status</button>
+    </section>
+  </main>
+
+  <footer><span>Go-Board-Fellow-NN · GPL-3.0-or-later · Copyright © 2026 Svetlin Tassev</span><span>19.34.3 recognition API · automatic and 20-control manual camera calibration.</span></footer>
+
+  <script src="config.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

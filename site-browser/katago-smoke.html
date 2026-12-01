@@ -1,0 +1,82 @@
+<!doctype html>
+<!-- Copyright (C) 2026 Svetlin Tassev. SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Go-Board-Fellow · Browser KataGo diagnostics</title>
+  <style>
+    :root{color-scheme:dark;font:15px/1.5 system-ui,sans-serif;background:#10151c;color:#e9eef5}
+    body{max-width:920px;margin:32px auto;padding:0 18px}
+    h1{font-size:1.5rem} .muted{color:#aab6c5} .status{padding:12px;border:1px solid #3b4a5d;border-radius:8px;margin:12px 0;white-space:pre-wrap}
+    button{font:inherit;padding:9px 14px;margin:5px 8px 5px 0;border-radius:6px;border:0;cursor:pointer}
+    pre{background:#080c11;border:1px solid #293545;padding:14px;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:48vh;overflow:auto}
+    code{color:#c2e0ff} a{color:#9dc8ff}
+  </style>
+</head>
+<body>
+  <h1>Browser KataGo · real engine smoke test</h1>
+  <p class="muted">This developer page loads the built threaded KataGo WebAssembly, verifies its assets, downloads/caches the g170e 10-block network, and runs a real short search from a non-empty setup board. It does not use a remote engine service.</p>
+  <div id="capability" class="status">Checking browser capabilities…</div>
+  <button id="run">Run engine smoke test</button>
+  <button id="stop" disabled>Stop / close</button>
+  <div id="status" class="status">Idle.</div>
+  <h2>Diagnostics</h2><pre id="log"></pre>
+  <p class="muted"><a href="./">Return to the Go-Board-Fellow application</a></p>
+<script type="module">
+import { BrowserKataGo, resolveBrowserKataGoSettings } from './browser-katago.mjs';
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const forceCpu = params.has('cpu');
+let engine = null;
+function log(message) {
+  const value = typeof message === 'string' ? message : JSON.stringify(message);
+  $('log').textContent += `${new Date().toLocaleTimeString()}  ${value}\n`;
+  $('log').scrollTop = $('log').scrollHeight;
+}
+const isolated = crossOriginIsolated && typeof SharedArrayBuffer !== 'undefined';
+$('capability').textContent = [
+  `Cross-origin isolated: ${crossOriginIsolated}`,
+  `SharedArrayBuffer: ${typeof SharedArrayBuffer !== 'undefined'}`,
+  `WebGPU API: ${!!navigator.gpu}`,
+  `Forced CPU: ${forceCpu}`,
+  `Secure context: ${isSecureContext}`,
+].join('\n') + (isolated ? '' : '\nERROR: COOP/COEP headers are missing; threaded search cannot run.');
+$('run').disabled = !isolated;
+$('run').addEventListener('click', async () => {
+  $('run').disabled = true; $('stop').disabled = false; $('log').textContent = '';
+  $('status').textContent = 'Starting…';
+  try {
+    engine = new BrowserKataGo({ forceCpu, onStatus: msg => { log(msg); if (typeof msg === 'string') $('status').textContent = msg; } });
+    const ready = await engine.initialize(9);
+    log({phase:'initialized', ...ready});
+    // A non-empty arbitrary root setup plus one legal move exercises the project's
+    // C++ root-board patch, not just the empty-board upstream demo path.
+    const stones = new Array(81).fill(0);
+    stones[2*9+2] = 1; // black setup stone
+    stones[6*9+6] = 2; // white setup stone
+    const position = {
+      boardSize:9, stones, initialToPlay:1, toPlay:2,
+      moves:[{loc:4*9+4,col:1}], komi:6.5,
+    };
+    $('status').textContent = 'Running a real KataGo search from a setup position…';
+    const settings = resolveBrowserKataGoSettings({ strength:'beginner', visits:32, timeMs:20000, threads:2 });
+    const result = await engine.search(position, { settings, noPonder:true });
+    if (!Number.isFinite(result.wr) || !Number.isFinite(result.score) || !Number.isFinite(result.nv) || result.nv < 1)
+      throw new Error(`Search returned implausible metrics: ${JSON.stringify(result)}`);
+    const coord = index => index < 0 ? 'PASS' : `${'ABCDEFGHJKLMNOPQRST'[index%9]}${9-Math.floor(index/9)}`;
+    log({phase:'search-complete', best:coord(result.best), winRate:result.wr, score:result.score, visits:result.nv, pv:(result.pv||[]).map(coord), threads:result.threads, ms:result.ms});
+    $('status').textContent = `PASS · ${ready.backend} · model v${ready.modelVersion} · ${result.nv} visits · best ${coord(result.best)}`;
+  } catch (error) {
+    $('status').textContent = `FAIL · ${error?.stack || error}`;
+    log({error:String(error), stack:error?.stack});
+  } finally {
+    $('run').disabled = false;
+  }
+});
+$('stop').addEventListener('click', () => {
+  engine?.close(); engine = null; $('stop').disabled = true; $('status').textContent = 'Worker closed.'; log('Worker terminated.');
+});
+</script>
+</body>
+</html>

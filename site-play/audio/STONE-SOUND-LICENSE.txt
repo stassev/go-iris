@@ -1,0 +1,37 @@
+Go IRIS stone-placement sound
+==============================
+
+Selected sound
+--------------
+"GoStoneSounds.ogg" by billhails2, Freesound sound 588317:
+https://freesound.org/people/billhails2/sounds/588317/
+Original preview URL supplied for this project:
+https://cdn.freesound.org/previews/588/588317_12616419-hq.mp3
+
+The selected take is the fifth of the five Yunzi placements: the placement on
+the thin shin-kaya 19x19 board. Freesound identifies this sound as CC0 1.0.
+CC0 permits copying, modification, distribution and commercial use without
+requiring attribution.
+
+Bundled local playback sprite
+-----------------------------
+site-play/audio/stone-placement-sprite.mp3 is the CC0-derived 17-slot sprite
+from Slymaster/masame, public/assets/board3d/place.mp3:
+https://github.com/Slymaster/masame/blob/main/public/assets/board3d/place.mp3
+
+The documented sprite contains 17 individual placements, each in a 0.5-second
+slot: 12 from Hongsungbock's separate CC0 Freesound recording "baduk2"
+(sound 840425), followed by the five billhails2 GoStoneSounds placements.
+Go IRIS plays only slot 17 (zero-based index 16), i.e. the fifth GoStoneSounds
+take selected above. The other slots are not played by this application but
+remain in the compact source sprite.
+
+Both source recordings are marked Creative Commons 0 on their Freesound pages:
+- billhails2, GoStoneSounds, sound 588317:
+  https://freesound.org/people/billhails2/sounds/588317/
+- Hongsungbock, baduk2, sound 840425:
+  https://freesound.org/people/Hongsungbock/sounds/840425/
+
+This notice is retained for provenance even though CC0 does not require
+attribution. The sound files are independent CC0 assets and are not relicensed
+under the application's GPL-3.0-or-later code license.

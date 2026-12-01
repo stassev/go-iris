@@ -1,0 +1,12 @@
+<!-- Copyright (C) 2026 Svetlin Tassev. SPDX-License-Identifier: GPL-3.0-or-later -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="12" fill="#18231d"/>
+  <g stroke="#d9bd82" stroke-width="2.2" stroke-linecap="round" opacity=".95">
+    <path d="M14 14V50M32 14V50M50 14V50M14 14H50M14 32H50M14 50H50"/>
+  </g>
+  <g stroke-width="1.4">
+    <circle cx="14" cy="14" r="7" fill="#f3eee1" stroke="#806b49"/>
+    <circle cx="32" cy="32" r="7" fill="#121719" stroke="#f3eee1"/>
+    <circle cx="50" cy="50" r="7" fill="#f3eee1" stroke="#806b49"/>
+  </g>
+</svg>

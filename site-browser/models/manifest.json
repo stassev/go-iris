@@ -1,0 +1,448 @@
+{
+  "format": "ONNX",
+  "schema_version": 2,
+  "opset": 18,
+  "runtime": {
+    "name": "onnxruntime-web",
+    "version": "1.31.1",
+    "execution_provider": "wasm",
+    "browser_inference": true
+  },
+  "exported_with_torch": "2.15.0+cpu",
+  "pipeline": "19.34.3",
+  "weights_license": "GPL-3.0-only",
+  "weights_copyright": "Copyright (C) 2026 Svetlin Tassev",
+  "files": {
+    "grid_detector": {
+      "file": "grid-19.34.3.onnx",
+      "sha256": "56f5b3c6e8dd68f836aff6612cc4765387350d7e2953fbf4201e3469485a0f50",
+      "source_checkpoint_name": "best.pt",
+      "source_sha256": "d8419543298d02b3bf59c97c12d707f11c337001f2910e70b5e3d6f683f9f80f",
+      "license": "GPL-3.0-only",
+      "copyright": "Copyright (C) 2026 Svetlin Tassev",
+      "input": {
+        "name": "image_lab_normalized",
+        "color_space": "lab",
+        "preprocessing": "CIELAB D65/2-degree; channels L*/100, a*/128, b*/128; conversion from RGB after image geometry and ROI processing",
+        "channel_order": [
+          "L_star",
+          "a_star",
+          "b_star"
+        ],
+        "value_ranges": [
+          [
+            0.0,
+            1.0
+          ],
+          [
+            -1.0,
+            1.0
+          ],
+          [
+            -1.0,
+            1.0
+          ]
+        ],
+        "shape": [
+          1,
+          3,
+          512,
+          512
+        ],
+        "dtype": "float32"
+      },
+      "outputs": [
+        "heatmap_logits",
+        "row_map",
+        "col_map",
+        "size_logits"
+      ],
+      "model_config": {
+        "in_channels": 3,
+        "base": 8
+      },
+      "board_size_classes": [
+        9,
+        13,
+        19
+      ]
+    },
+    "state_classifiers": {
+      "9": {
+        "file": "state-9.onnx",
+        "sha256": "1da57a3f440820652b07bc93acbffd71ccf2be78d0642d66f8e64532960f4095",
+        "source_checkpoint_name": "best.pt",
+        "source_sha256": "4a8e090e3eabc66da5af34d52966c6ace1abd2b1dd3f9a50249173e8b462c114",
+        "license": "GPL-3.0-only",
+        "copyright": "Copyright (C) 2026 Svetlin Tassev",
+        "input_names": [
+          "rectified_rgb_or_rgb_blur_0_1",
+          "projection_geometry"
+        ],
+        "input_shapes": [
+          [
+            1,
+            3,
+            512,
+            512
+          ],
+          [
+            1,
+            8,
+            9,
+            9
+          ]
+        ],
+        "outputs": [
+          "state_logits",
+          "occlusion_logits"
+        ],
+        "board_size": 9,
+        "model_config": {
+          "board_size": 9,
+          "channels": 3,
+          "patch_size": 57,
+          "patch_stride": 24,
+          "patch_span_cells": 2.3333333333,
+          "patch_sampling_mode": "cell_scaled",
+          "patch_displacement_enabled": true,
+          "patch_input_mode": "two_branch",
+          "grid_first": 104.0925925925926,
+          "grid_last": 406.90740740740745,
+          "rectified_size": 512,
+          "rectified_border_cells": 2.75,
+          "embedding_dim": 48,
+          "grid_channels": 64,
+          "encoder_width": 40,
+          "geometry_channels": 8,
+          "geometry_schema_version": 3,
+          "position_channels": 3
+        },
+        "input_spec": {
+          "channels": "sharp RGB/Lab only",
+          "color_space": "lab",
+          "blurred_view": false,
+          "normalization_rgb": "sRGB [0,1]",
+          "normalization_lab": "CIELAB D65/2 degree; L*/100, a*/128, b*/128",
+          "rectified_size": 512,
+          "rectified_border_cells": 2.75,
+          "rectified_border_cells_total": 5.5,
+          "grid_first_px": 104.0925925925926,
+          "grid_last_px": 406.90740740740745,
+          "grid_pitch_px": 37.851851851851855,
+          "patch_reference_stride_px": 24,
+          "patch_size_px": 57,
+          "patch_span_cells": 2.3333333333,
+          "patch_sampling_mode": "cell_scaled",
+          "patch_input_mode": "two_branch",
+          "patch_encoder_input_channels": 3,
+          "patch_encoder_total_input_channels": 6,
+          "patch_branch_count": 2,
+          "patch_encoder_architecture": "two independent three-channel patch encoders (ground-centred and parallax-displaced), embeddings concatenated and linearly fused to embedding_dim",
+          "patch_view_order": "ground-centred branch followed by matching parallax-displaced branch",
+          "patch_native_source_width_px": 89,
+          "patch_cnn_input_width_px": 57,
+          "patch_resampled_before_cnn": true,
+          "patch_sampling": "centered source crop sized in grid-cell units, rounded to nearest odd native pixel width, then resampled to explicit fixed CNN raster; sampling centre optionally shifted by predicted raised-stone parallax",
+          "normalization": "rectified grid spacing is derived from per-size rectified_grid_first_px/last_px metadata; the configured border is measured in grid-cell units",
+          "geometry_channels": [
+            "log_col_pitch_relative",
+            "log_row_pitch_relative",
+            "log_median_pitch_image_fraction",
+            "col_row_axis_cosine",
+            "raised_center_displacement_col_cells",
+            "raised_center_displacement_row_cells",
+            "raised_center_displacement_magnitude_cells",
+            "parallax_solution_valid"
+          ],
+          "geometry_enabled": true,
+          "position_channels": [
+            "interior",
+            "edge",
+            "corner"
+          ],
+          "profile_filter_training_only": {
+            "include": null,
+            "exclude": null
+          },
+          "geometry_schema_version": 3,
+          "geometry_feature_scaling": {
+            "pitch_log_clip": 1.5,
+            "parallax_stone_center_height_cells": 0.15,
+            "parallax_component_units": "signed displacement in rectified grid-cell units; positive col/row follow increasing grid indices",
+            "parallax_magnitude_units": "rectified grid-cell units; raw Euclidean magnitude, not normalized",
+            "parallax_solution_valid": "1 when focal length and a physically oriented pinhole pose are recoverable from grid vanishing points under square-pixel, zero-skew, image-centred-principal-point assumptions; 0 otherwise",
+            "parallax_invalid_values": "displacement components and magnitude are zero when solution_valid=0"
+          },
+          "patch_displacement_enabled": true,
+          "patch_displacement_note": "Each local crop is shifted by schema-v3 signed raised-centre displacement in rectified grid-cell units; state labels remain attached to the original ground-plane intersections.",
+          "geometry_source": "training: ideal projected grid_points_px plus synthetic lens distortion parameters from prepared metadata; inference: detected/fitted grid homography plus estimated Brown-Conrady distortion. Camera-pose metadata is not used.",
+          "corner_order": "row0-col0, row0-lastcol, lastrow-lastcol, lastrow-col0"
+        },
+        "geometry_schema_version": 3,
+        "browser_runtime": {
+          "rectified_size": 512,
+          "grid_first": 104.0925925925926,
+          "grid_last": 406.90740740740745,
+          "blur_sigma_px": 0.65,
+          "occlusion_threshold": 0.55,
+          "min_state_confidence": 0.55
+        },
+        "patch_displacement_enabled": true,
+        "patch_input_mode": "two_branch",
+        "note": "The browser applies a JavaScript 19.34.3-style distortion-aware fitted grid and computes camera-aware state features. Compare with Python on real photos; JS image sampling and numerical optimization are not guaranteed bit-identical."
+      },
+      "13": {
+        "file": "state-13.onnx",
+        "sha256": "4f494c41e98a3395c00d92c4aa1421157b0a49c2700d997fec693c9a6a52c21b",
+        "source_checkpoint_name": "best.pt",
+        "source_sha256": "cd1740fe73981d8f5e5f4528b041e201091e3b7ad9071e6283e09bbad7ba5353",
+        "license": "GPL-3.0-only",
+        "copyright": "Copyright (C) 2026 Svetlin Tassev",
+        "input_names": [
+          "rectified_rgb_or_rgb_blur_0_1",
+          "projection_geometry"
+        ],
+        "input_shapes": [
+          [
+            1,
+            3,
+            512,
+            512
+          ],
+          [
+            1,
+            8,
+            13,
+            13
+          ]
+        ],
+        "outputs": [
+          "state_logits",
+          "occlusion_logits"
+        ],
+        "board_size": 13,
+        "model_config": {
+          "board_size": 13,
+          "channels": 3,
+          "patch_size": 57,
+          "patch_stride": 24,
+          "patch_span_cells": 2.3333333333,
+          "patch_sampling_mode": "cell_scaled",
+          "patch_displacement_enabled": true,
+          "patch_input_mode": "two_branch",
+          "grid_first": 80.3,
+          "grid_last": 430.7,
+          "rectified_size": 512,
+          "rectified_border_cells": 2.75,
+          "embedding_dim": 48,
+          "grid_channels": 64,
+          "encoder_width": 40,
+          "geometry_channels": 8,
+          "geometry_schema_version": 3,
+          "position_channels": 3
+        },
+        "input_spec": {
+          "channels": "sharp RGB/Lab only",
+          "color_space": "lab",
+          "blurred_view": false,
+          "normalization_rgb": "sRGB [0,1]",
+          "normalization_lab": "CIELAB D65/2 degree; L*/100, a*/128, b*/128",
+          "rectified_size": 512,
+          "rectified_border_cells": 2.75,
+          "rectified_border_cells_total": 5.5,
+          "grid_first_px": 80.3,
+          "grid_last_px": 430.7,
+          "grid_pitch_px": 29.2,
+          "patch_reference_stride_px": 24,
+          "patch_size_px": 57,
+          "patch_span_cells": 2.3333333333,
+          "patch_sampling_mode": "cell_scaled",
+          "patch_input_mode": "two_branch",
+          "patch_encoder_input_channels": 3,
+          "patch_encoder_total_input_channels": 6,
+          "patch_branch_count": 2,
+          "patch_encoder_architecture": "two independent three-channel patch encoders (ground-centred and parallax-displaced), embeddings concatenated and linearly fused to embedding_dim",
+          "patch_view_order": "ground-centred branch followed by matching parallax-displaced branch",
+          "patch_native_source_width_px": 69,
+          "patch_cnn_input_width_px": 57,
+          "patch_resampled_before_cnn": true,
+          "patch_sampling": "centered source crop sized in grid-cell units, rounded to nearest odd native pixel width, then resampled to explicit fixed CNN raster; sampling centre optionally shifted by predicted raised-stone parallax",
+          "normalization": "rectified grid spacing is derived from per-size rectified_grid_first_px/last_px metadata; the configured border is measured in grid-cell units",
+          "geometry_channels": [
+            "log_col_pitch_relative",
+            "log_row_pitch_relative",
+            "log_median_pitch_image_fraction",
+            "col_row_axis_cosine",
+            "raised_center_displacement_col_cells",
+            "raised_center_displacement_row_cells",
+            "raised_center_displacement_magnitude_cells",
+            "parallax_solution_valid"
+          ],
+          "geometry_enabled": true,
+          "position_channels": [
+            "interior",
+            "edge",
+            "corner"
+          ],
+          "profile_filter_training_only": {
+            "include": null,
+            "exclude": null
+          },
+          "geometry_schema_version": 3,
+          "geometry_feature_scaling": {
+            "pitch_log_clip": 1.5,
+            "parallax_stone_center_height_cells": 0.15,
+            "parallax_component_units": "signed displacement in rectified grid-cell units; positive col/row follow increasing grid indices",
+            "parallax_magnitude_units": "rectified grid-cell units; raw Euclidean magnitude, not normalized",
+            "parallax_solution_valid": "1 when focal length and a physically oriented pinhole pose are recoverable from grid vanishing points under square-pixel, zero-skew, image-centred-principal-point assumptions; 0 otherwise",
+            "parallax_invalid_values": "displacement components and magnitude are zero when solution_valid=0"
+          },
+          "patch_displacement_enabled": true,
+          "patch_displacement_note": "Each local crop is shifted by schema-v3 signed raised-centre displacement in rectified grid-cell units; state labels remain attached to the original ground-plane intersections.",
+          "geometry_source": "training: ideal projected grid_points_px plus synthetic lens distortion parameters from prepared metadata; inference: detected/fitted grid homography plus estimated Brown-Conrady distortion. Camera-pose metadata is not used.",
+          "corner_order": "row0-col0, row0-lastcol, lastrow-lastcol, lastrow-col0"
+        },
+        "geometry_schema_version": 3,
+        "browser_runtime": {
+          "rectified_size": 512,
+          "grid_first": 80.3,
+          "grid_last": 430.7,
+          "blur_sigma_px": 0.65,
+          "occlusion_threshold": 0.55,
+          "min_state_confidence": 0.55
+        },
+        "patch_displacement_enabled": true,
+        "patch_input_mode": "two_branch",
+        "note": "The browser applies a JavaScript 19.34.3-style distortion-aware fitted grid and computes camera-aware state features. Compare with Python on real photos; JS image sampling and numerical optimization are not guaranteed bit-identical."
+      },
+      "19": {
+        "file": "state-19.onnx",
+        "sha256": "af0c215a2831881462d05c1db84986182dc6bcfdbebd316035bef507ad016e3c",
+        "source_checkpoint_name": "best.pt",
+        "source_sha256": "9a72e6da03f3004ccf1e0e3b95f5e6d9ec81e2487b3d0756ed28a9474dc5f686",
+        "license": "GPL-3.0-only",
+        "copyright": "Copyright (C) 2026 Svetlin Tassev",
+        "input_names": [
+          "rectified_rgb_or_rgb_blur_0_1",
+          "projection_geometry"
+        ],
+        "input_shapes": [
+          [
+            1,
+            3,
+            512,
+            512
+          ],
+          [
+            1,
+            8,
+            19,
+            19
+          ]
+        ],
+        "outputs": [
+          "state_logits",
+          "occlusion_logits"
+        ],
+        "board_size": 19,
+        "model_config": {
+          "board_size": 19,
+          "channels": 3,
+          "patch_size": 57,
+          "patch_stride": 24,
+          "patch_span_cells": 2.3333333333,
+          "patch_sampling_mode": "cell_scaled",
+          "patch_displacement_enabled": true,
+          "patch_input_mode": "two_branch",
+          "grid_first": 59.797872340425535,
+          "grid_last": 451.20212765957444,
+          "rectified_size": 512,
+          "rectified_border_cells": 2.75,
+          "embedding_dim": 48,
+          "grid_channels": 64,
+          "encoder_width": 40,
+          "geometry_channels": 8,
+          "geometry_schema_version": 3,
+          "position_channels": 3
+        },
+        "input_spec": {
+          "channels": "sharp RGB/Lab only",
+          "color_space": "lab",
+          "blurred_view": false,
+          "normalization_rgb": "sRGB [0,1]",
+          "normalization_lab": "CIELAB D65/2 degree; L*/100, a*/128, b*/128",
+          "rectified_size": 512,
+          "rectified_border_cells": 2.75,
+          "rectified_border_cells_total": 5.5,
+          "grid_first_px": 59.797872340425535,
+          "grid_last_px": 451.20212765957444,
+          "grid_pitch_px": 21.744680851063826,
+          "patch_reference_stride_px": 24,
+          "patch_size_px": 57,
+          "patch_span_cells": 2.3333333333,
+          "patch_sampling_mode": "cell_scaled",
+          "patch_input_mode": "two_branch",
+          "patch_encoder_input_channels": 3,
+          "patch_encoder_total_input_channels": 6,
+          "patch_branch_count": 2,
+          "patch_encoder_architecture": "two independent three-channel patch encoders (ground-centred and parallax-displaced), embeddings concatenated and linearly fused to embedding_dim",
+          "patch_view_order": "ground-centred branch followed by matching parallax-displaced branch",
+          "patch_native_source_width_px": 51,
+          "patch_cnn_input_width_px": 57,
+          "patch_resampled_before_cnn": true,
+          "patch_sampling": "centered source crop sized in grid-cell units, rounded to nearest odd native pixel width, then resampled to explicit fixed CNN raster; sampling centre optionally shifted by predicted raised-stone parallax",
+          "normalization": "rectified grid spacing is derived from per-size rectified_grid_first_px/last_px metadata; the configured border is measured in grid-cell units",
+          "geometry_channels": [
+            "log_col_pitch_relative",
+            "log_row_pitch_relative",
+            "log_median_pitch_image_fraction",
+            "col_row_axis_cosine",
+            "raised_center_displacement_col_cells",
+            "raised_center_displacement_row_cells",
+            "raised_center_displacement_magnitude_cells",
+            "parallax_solution_valid"
+          ],
+          "geometry_enabled": true,
+          "position_channels": [
+            "interior",
+            "edge",
+            "corner"
+          ],
+          "profile_filter_training_only": {
+            "include": null,
+            "exclude": null
+          },
+          "geometry_schema_version": 3,
+          "geometry_feature_scaling": {
+            "pitch_log_clip": 1.5,
+            "parallax_stone_center_height_cells": 0.15,
+            "parallax_component_units": "signed displacement in rectified grid-cell units; positive col/row follow increasing grid indices",
+            "parallax_magnitude_units": "rectified grid-cell units; raw Euclidean magnitude, not normalized",
+            "parallax_solution_valid": "1 when focal length and a physically oriented pinhole pose are recoverable from grid vanishing points under square-pixel, zero-skew, image-centred-principal-point assumptions; 0 otherwise",
+            "parallax_invalid_values": "displacement components and magnitude are zero when solution_valid=0"
+          },
+          "patch_displacement_enabled": true,
+          "patch_displacement_note": "Each local crop is shifted by schema-v3 signed raised-centre displacement in rectified grid-cell units; state labels remain attached to the original ground-plane intersections.",
+          "geometry_source": "training: ideal projected grid_points_px plus synthetic lens distortion parameters from prepared metadata; inference: detected/fitted grid homography plus estimated Brown-Conrady distortion. Camera-pose metadata is not used.",
+          "corner_order": "row0-col0, row0-lastcol, lastrow-lastcol, lastrow-col0"
+        },
+        "geometry_schema_version": 3,
+        "browser_runtime": {
+          "rectified_size": 512,
+          "grid_first": 59.797872340425535,
+          "grid_last": 451.20212765957444,
+          "blur_sigma_px": 0.65,
+          "occlusion_threshold": 0.55,
+          "min_state_confidence": 0.55
+        },
+        "patch_displacement_enabled": true,
+        "patch_input_mode": "two_branch",
+        "note": "The browser applies a JavaScript 19.34.3-style distortion-aware fitted grid and computes camera-aware state features. Compare with Python on real photos; JS image sampling and numerical optimization are not guaranteed bit-identical."
+      }
+    }
+  },
+  "browser_parity_status": "python_camera_geometry_fixtures_exact; synthetic_full_lattice_decoder_tested_9_13_19; actual_checkpoint_real_image_parity_pending",
+  "browser_workflow": "automatic_roi_global_lattice_brown_conrady_origin_pitch_ambiguity",
+  "warning": "The browser site executes the exported grid and state neural networks locally with ONNX Runtime Web/WASM and implements the 19.34.3 ROI, heatmap peak, global-lattice, one-to-one matching, robust homography plus Brown-Conrady fit, residual reseeding, integer-origin/pitch search, D4 deduplication and ambiguity rules in JavaScript. The neural weights are unchanged, but JavaScript optimization, hull simplification, canvas blur and image resampling are independent implementations and are not guaranteed bit-identical to OpenCV/SciPy. Python-reference geometry and synthetic 9x9/13x13/19x19 decoder tests are included; real-photo parity with the user's trained checkpoints still requires local validation."
+}
