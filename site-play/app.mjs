@@ -2811,7 +2811,7 @@ function bindMobileDistractionExitGesture() {
     if (revealed) ui.distractionExit.hidden = false;
   }, { capture: true, passive: true });
   document.addEventListener("pointerup", event => {
-    if (mobileDistractionExitGesture.end(event.pointerId)) {
+    if (event.pointerType === "touch" && mobileDistractionExitGesture.end(event.pointerId)) {
       // A drag ending on the canvas can otherwise synthesize a click and play a stone.
       suppressNextMobileDragClick = true;
       if (mobileDragClickResetTimer !== null) clearTimeout(mobileDragClickResetTimer);
