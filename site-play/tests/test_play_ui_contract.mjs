@@ -8,6 +8,7 @@ const physical = await readFile(new URL("../physical-board.mjs", import.meta.url
 const modelDownload = await readFile(new URL("../model-download.mjs", import.meta.url), "utf8");
 const css = await readFile(new URL("../styles.css", import.meta.url), "utf8");
 const clock = await readFile(new URL("../game-clock.mjs", import.meta.url), "utf8");
+const distractionExitGesture = await readFile(new URL("../distraction-exit-gesture.mjs", import.meta.url), "utf8");
 const engine = await readFile(new URL("../lib/browser-katago.mjs", import.meta.url), "utf8");
 const patcher = await readFile(new URL("../../tools/patch_katago_webgpu.py", import.meta.url), "utf8");
 const browserBuild = await readFile(new URL("../../tools/build_browser_katago.sh", import.meta.url), "utf8");
@@ -557,6 +558,14 @@ assert.match(css, /board-pass-toast[^{]*\{[^}]*position:absolute/);
 assert.match(html, /id="holdPassCenter"[^>]*hidden/);
 assert.match(css, /\.hold-pass-center\{[^}]*position:fixed[^}]*left:50%[^}]*top:50%/);
 assert.match(css, /\.hold-pass-center-track>span\{[^}]*width:0/);
+assert.ok(html.includes('<button id="distractionExit" class="distraction-exit-button" type="button" hidden aria-label="Exit distraction-free mode">Exit</button>'));
+assert.ok(css.includes(".distraction-exit-button{") && css.includes("env(safe-area-inset-top"));
+assert.ok(app.includes('import { createDistractionExitGesture } from "./distraction-exit-gesture.mjs";'));
+assert.ok(app.includes("createDistractionExitGesture({ minimumPressMs: 180, minimumDistancePx: 42 })"));
+assert.ok(app.includes("function bindMobileDistractionExitGesture()") && app.includes('document.addEventListener("pointerdown"') && app.includes('document.addEventListener("pointermove"'));
+assert.ok(app.includes("mobileDistractionExitGesture.end(event.pointerId)"));
+assert.ok(app.includes('ui.distractionExit.addEventListener("click", () => toggleDistraction(false));'));
+assert.ok(distractionExitGesture.includes("minimumPressMs") && distractionExitGesture.includes("minimumDistancePx"));
 
 assert.match(html, /<select id="threads">[\s\S]*?<option selected>8<\/option>/, "eight threads is the visible default");
 assert.match(app, /PROFILE_SCHEMA_VERSION = "seat-specific-engine-profiles-v1"/);

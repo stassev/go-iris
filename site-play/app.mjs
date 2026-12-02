@@ -15,6 +15,7 @@ import { BOARD_ORIENTATION_LABELS, normalizeBoardOrientation, nextBoardOrientati
 import { createSerializedDownloadQueue, downloadVerifiedModel } from "./model-download.mjs";
 import { inspectKataGoNetworkFile, importedNetworkId, safeOriginalNetworkFilename } from "./network-import.mjs";
 import { createHoldPassGate, createHoldPassGesture, passToastPlan } from "./pass-feedback.mjs";
+import { createDistractionExitGesture } from "./distraction-exit-gesture.mjs";
 import { DEFAULT_ANALYSIS_NETWORK, analysisNodesForGame, resolveAnalysisNetwork, winratePerspectiveColor } from "./analysis-config.mjs";
 import { blackPerspectiveLead, scoreLeadGraphPoints, scoreLeadGraphLinePoints, normalizeAnalysisVisits, symmetricLeadAxis } from "./analysis-score.mjs";
 import { autoPlayControlState } from "./auto-play-control.mjs";
@@ -32,7 +33,7 @@ const ids = [
   "variationTree","analyzeArea","analysisSpoilerNotice","settingsProfileLabel","strengthControl","territoryEstimate","territoryNote","analysisEngine","winrateHeading","scoreLeadHeading","scoreLeadGraph",
   "downloadB6","downloadB10","downloadTF3","downloadB18","downloadB20","downloadB28","downloadB40","standardModelState","tf3ModelState","downloadHuman","humanModelState","modelDownloadProgress","modelDownloadProgressBar","modelDownloadProgressText","analysisNote","importNetworkButton","networkImportFile",
   "winrateBlock","winrateGraph","blackTime","whiteTime","blackClockDetail","whiteClockDetail",
-  "blackClock","whiteClock","clockPause","captures","distractionToggle",
+  "blackClock","whiteClock","clockPause","captures","distractionToggle","distractionExit",
   "editBoard","editBoardIcon","editTools","editNextPlayer","editCycle","addWhite","addBlack","deleteStone","rotateBoard","toggleCoordinates","toggleStoneSounds","toggleStoneOffsets","engineBackend",
 ];
 const ui = Object.fromEntries(ids.map(id => [id, $(id)]));
@@ -125,6 +126,9 @@ let activeSearchKind = null;
 let gameClock = createGameClock({ mode: "off" });
 let serviceWorkerReady = null;
 let distractionFree = false;
+const mobileDistractionExitGesture = createDistractionExitGesture({ minimumPressMs: 180, minimumDistancePx: 42 });
+let suppressNextMobileDragClick = false;
+let mobileDragClickResetTimer = null;
 let showCoordinates = false;
 let realisticStoneOffsetsEnabled = safeLocalStorageGet("gobf-realistic-stone-offsets") === "true";
 let stoneSoundsEnabled = safeLocalStorageGet("gobf-stone-sounds") === "true";
@@ -2782,7 +2786,53 @@ if (typeof ResizeObserver !== "undefined") {
   distractionFitObserver.observe(ui.physicalSessionPanel);
 }
 
+function bindMobileDistractionExitGesture() {
+  // A single-finger press followed by a deliberate drag on the board reveals
+  // the exit control. The side gutters remain exclusively reserved for hold-to-pass.
+  document.addEventListener("pointerdown", event => {
+    if (event.pointerType !== "touch" || !distractionFree) return;
+    if (!event.isPrimary) { mobileDistractionExitGesture.cancel(); return; }
+    const target = event.target;
+    if (areaSelectionMode || !ui.boardStage.contains(target) ||
+        target.closest?.(".hold-pass-handle") || target.closest?.("#distractionExit")) {
+      mobileDistractionExitGesture.cancel();
+      return;
+    }
+    mobileDistractionExitGesture.start({
+      pointerId: event.pointerId, pointerType: event.pointerType, isPrimary: event.isPrimary,
+      clientX: event.clientX, clientY: event.clientY, timeStamp: event.timeStamp,
+    });
+  }, { capture: true, passive: true });
+  document.addEventListener("pointermove", event => {
+    if (event.pointerType !== "touch" || !distractionFree) return;
+    const revealed = mobileDistractionExitGesture.move({
+      pointerId: event.pointerId, clientX: event.clientX, clientY: event.clientY, timeStamp: event.timeStamp,
+    });
+    if (revealed) ui.distractionExit.hidden = false;
+  }, { capture: true, passive: true });
+  document.addEventListener("pointerup", event => {
+    if (mobileDistractionExitGesture.end(event.pointerId)) {
+      // A drag ending on the canvas can otherwise synthesize a click and play a stone.
+      suppressNextMobileDragClick = true;
+      if (mobileDragClickResetTimer !== null) clearTimeout(mobileDragClickResetTimer);
+      mobileDragClickResetTimer = setTimeout(() => {
+        suppressNextMobileDragClick = false;
+        mobileDragClickResetTimer = null;
+      }, 0);
+    }
+  }, true);
+  document.addEventListener("pointercancel", event => {
+    if (event.pointerType === "touch") mobileDistractionExitGesture.cancel();
+  }, true);
+}
+bindMobileDistractionExitGesture();
+
 function toggleDistraction(force = !distractionFree) {
+  mobileDistractionExitGesture.cancel();
+  ui.distractionExit.hidden = true;
+  suppressNextMobileDragClick = false;
+  if (mobileDragClickResetTimer !== null) clearTimeout(mobileDragClickResetTimer);
+  mobileDragClickResetTimer = null;
   distractionFree = Boolean(force);
   document.body.classList.toggle("distraction-free", distractionFree);
   ui.distractionToggle.setAttribute("aria-pressed", String(distractionFree));
@@ -4009,6 +4059,7 @@ ui.board.addEventListener("pointermove", moveBoardAreaGesture);
 ui.board.addEventListener("pointerup", endBoardAreaGesture);
 ui.board.addEventListener("pointercancel", endBoardAreaGesture);
 ui.board.addEventListener("click", event => {
+  if (suppressNextMobileDragClick) { suppressNextMobileDragClick = false; event.preventDefault(); return; }
   if (areaSelectionMode) return;
   if (!tree || busy || distractionFree && event.button !== 0) return;
   const move = hitTest(event); if (!move) return;
@@ -4154,6 +4205,7 @@ ui.customClockMode.addEventListener("change", () => {
   setStatus(`${selectedClockLabel()} selected. Its settings apply to the next New game.`);
 });
 ui.distractionToggle.addEventListener("click", () => toggleDistraction());
+ui.distractionExit.addEventListener("click", () => toggleDistraction(false));
 document.addEventListener("keydown", event => {
   if (event.key === "Escape" && distractionFree) toggleDistraction(false);
   else if (event.key.toLowerCase() === "d" && !["INPUT","TEXTAREA","SELECT"].includes(document.activeElement?.tagName)) toggleDistraction();
