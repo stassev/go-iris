@@ -151,10 +151,10 @@ let passToastTimer = null;
 let analysisSpoilerNoticeTimer = null;
 const AI_PAUSED_BOARD_NOTICE = "AI is paused. Use Start AI or Resume AI to continue.";
 const AI_RESUMED_BOARD_NOTICE = "AI resumed.";
-const DISTRACTION_FREE_GUIDANCE_NOTICE = "Press and hold either black margin beside the orange board to pass. Press Esc or swipe on the orange board to reveal Exit.";
+const DISTRACTION_FREE_GUIDANCE_NOTICE = "Pinch the orange board to zoom; move both fingers together to pan. Press and hold either black margin beside the board to pass. Press Esc or swipe on the board to reveal Exit.";
 function distractionFreeEntryNotice() {
   if (hasAssignedAiPlayer() && autoAiPaused) {
-    return `${AI_PAUSED_BOARD_NOTICE} Press Esc or swipe on the orange board to reveal Exit.`;
+    return `${AI_PAUSED_BOARD_NOTICE} Pinch the orange board to zoom; press Esc or swipe on it to reveal Exit.`;
   }
   return DISTRACTION_FREE_GUIDANCE_NOTICE;
 }
