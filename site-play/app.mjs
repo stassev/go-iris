@@ -16,6 +16,7 @@ import { createSerializedDownloadQueue, downloadVerifiedModel } from "./model-do
 import { inspectKataGoNetworkFile, importedNetworkId, safeOriginalNetworkFilename } from "./network-import.mjs";
 import { createHoldPassGate, createHoldPassGesture, passToastPlan } from "./pass-feedback.mjs";
 import { createDistractionExitGesture } from "./distraction-exit-gesture.mjs";
+import { beginDistractionFreePinch, updateDistractionFreePinch } from "./distraction-free-zoom.mjs";
 import { DEFAULT_ANALYSIS_NETWORK, analysisNodesForGame, resolveAnalysisNetwork, winratePerspectiveColor } from "./analysis-config.mjs";
 import { blackPerspectiveLead, scoreLeadGraphPoints, scoreLeadGraphLinePoints, normalizeAnalysisVisits, symmetricLeadAxis } from "./analysis-score.mjs";
 import { autoPlayControlState } from "./auto-play-control.mjs";
@@ -25,7 +26,7 @@ import { solveHistoryBalance } from "./history-balance.mjs";
 const $ = id => document.getElementById(id);
 const ids = [
   "importPhoto","computerMode","recordPhysical","playPhysical","photoWorkflowPanel","photoWorkflowHeading","photoWorkflowDescription","photoWorkflowStatus","closePhotoWorkflow","photoFirstToMove","physicalColorWrap","physicalColor","photoOpponentWrap","photoOpponent","photoAiStartWrap","photoAiStart","photoDone","physicalSessionPanel","physicalSessionHeading","physicalSessionStatus","physicalStartCamera","physicalOpenEditor","physicalToolsDetails","physicalReviewDetails","physicalReviewStatus","physicalReviewPhoto","physicalReviewCanvas","physicalReviewWorkspace","physicalEvidenceImage","physicalCompareCanvas","physicalComparePrevious","physicalCompareNext","physicalCompareBlink","physicalCompareStatus","physicalDetectorChoices","physicalDetectorSummary","physicalDetectorNeural","physicalDetectorOriginal","physicalAcceptMove","physicalResetDetected","physicalDiscardMove","photoEngineHost","physicalControls","physicalStatus","voiceStatus","startListening","useBrowserSpeech","stopListening","physicalCapture","validatePhysical","physicalPass","redrawCorners","endPhysical","photoFrame",
-  "board","boardStage","boardPassToast","boardPassToastText","holdPassLeft","holdPassRight","holdPassCenter","holdPassCenterFill","selectArea","areaSelectionHelp","boardSize","rules","komi","handicap","firstToMove","timeControl","customTimePanel","customClockMode","customMainMinutes","customIncrementSeconds","customPeriodSeconds","customPeriods","customCanadianMinutes","customCanadianStones","customIncrementWrap","customPeriodWrap","customPeriodsWrap","customCanadianTimeWrap","customCanadianStonesWrap","newGame",
+  "board","boardStage","boardViewport","boardPassToast","boardPassToastText","holdPassLeft","holdPassRight","holdPassCenter","holdPassCenterFill","selectArea","areaSelectionHelp","boardSize","rules","komi","handicap","firstToMove","timeControl","customTimePanel","customClockMode","customMainMinutes","customIncrementSeconds","customPeriodSeconds","customPeriods","customCanadianMinutes","customCanadianStones","customIncrementWrap","customPeriodWrap","customPeriodsWrap","customCanadianTimeWrap","customCanadianStonesWrap","newGame",
   "positionTitle","moveCounter","undo","redo","pass","analyze","analyzeLast","analysisStop","analysisVisits","cancelMoveRange","analysisSelectionSummary","showRecommendedMoves","engineMove","stop",
   "downloadSgf","importSgf","copySgf","score","closeScore","editHistory","scorePanel","scoreSummary","endgamePrompt","endgamePromptNote","endgameScore","endgameContinue","scoringHistoryDialog","scoringHistoryHeading","scoringHistoryExplanation","historyBlackPrisoners","historyWhitePrisoners","historyBlackPasses","historyWhitePasses","historyHandicap","historyKomi","historyApply","historySkip","historyCancel","historyDefault","historyReset","physicalHistoryDialog","physicalHistoryHeading","physicalHistoryIntro","physicalHistoryPromptActions","physicalHistoryYes","physicalHistoryNo","physicalHistoryCancel","physicalHistoryForm","physicalHistoryStoneCounts","physicalHistoryFirstPlayer","physicalHistoryNextPlayer","physicalHistoryHandicap","physicalHistoryBlackPrisoners","physicalHistoryWhitePrisoners","physicalHistoryBlackPasses","physicalHistoryWhitePasses","physicalHistoryRules","physicalHistoryKomi","physicalHistoryError","physicalHistoryApply","physicalHistoryCancelForm","status","blackPlayer","whitePlayer",
   "blackName","whiteName","autoPlay","engineSettingsPlayerTabs","engineSettingsBlack","engineSettingsWhite","strength","visits","timeMs","threads","visitsLabel","timeLabel","threadsLabel","humanRank",
@@ -127,6 +128,14 @@ let gameClock = createGameClock({ mode: "off" });
 let serviceWorkerReady = null;
 let distractionFree = false;
 const mobileDistractionExitGesture = createDistractionExitGesture({ minimumDistancePx: 42 });
+const distractionZoomPointers = new Map();
+let distractionPinchGesture = null;
+let distractionPinchOccurred = false;
+let distractionFreeFitSize = 0;
+let distractionFreeZoom = 1;
+let distractionFreePanX = 0;
+let distractionFreePanY = 0;
+const MAX_DISTRACTION_FREE_ZOOM = 4;
 let suppressNextMobileDragClick = false;
 let mobileDragClickResetTimer = null;
 let showCoordinates = false;
@@ -770,9 +779,13 @@ function drawBoard() {
     const rightPassGutter = ui.holdPassRight.getBoundingClientRect().width;
     const availableWidth = Math.max(0, stage.width - leftPassGutter - rightPassGutter);
     const squareSize = distractionFreeCanvasSize(availableWidth, stage.height);
-    ui.board.style.setProperty("--df-board-size", `${squareSize}px`);
+    distractionFreeFitSize = squareSize;
+    applyDistractionFreeBoardView();
   } else {
+    distractionFreeFitSize = 0;
     ui.board.style.removeProperty("--df-board-size");
+    ui.boardViewport.style.removeProperty("--df-pan-x");
+    ui.boardViewport.style.removeProperty("--df-pan-y");
   }
   const { n, size, pad, step } = geometry(), node = current();
   stoneOffsetLayoutForBoardSize(n); // Reserve a collision-safe center for every intersection, including all future moves.
@@ -2801,14 +2814,42 @@ if (typeof ResizeObserver !== "undefined") {
   distractionFitObserver.observe(ui.physicalSessionPanel);
 }
 
+function applyDistractionFreeBoardView() {
+  if (!distractionFree || distractionFreeFitSize <= 0) return;
+  const viewport = ui.boardViewport.getBoundingClientRect();
+  const boardSize = Math.round(distractionFreeFitSize * distractionFreeZoom);
+  const maxPanX = Math.max(0, (boardSize - viewport.width) / 2);
+  const maxPanY = Math.max(0, (boardSize - viewport.height) / 2);
+  distractionFreePanX = Math.max(-maxPanX, Math.min(maxPanX, distractionFreePanX));
+  distractionFreePanY = Math.max(-maxPanY, Math.min(maxPanY, distractionFreePanY));
+  ui.board.style.setProperty("--df-board-size", `${boardSize}px`);
+  ui.boardViewport.style.setProperty("--df-pan-x", `${distractionFreePanX}px`);
+  ui.boardViewport.style.setProperty("--df-pan-y", `${distractionFreePanY}px`);
+}
+
+function scheduleMobileBoardClickSuppression() {
+  suppressNextMobileDragClick = true;
+  if (mobileDragClickResetTimer !== null) clearTimeout(mobileDragClickResetTimer);
+  mobileDragClickResetTimer = setTimeout(() => {
+    suppressNextMobileDragClick = false;
+    mobileDragClickResetTimer = null;
+  }, 0);
+}
+
+function clearDistractionPinchPointers() {
+  distractionZoomPointers.clear();
+  distractionPinchGesture = null;
+  distractionPinchOccurred = false;
+}
+
 function bindMobileDistractionExitGesture() {
-  // A single-finger swipe on the orange board reveals the exit control.
-  // The side gutters remain exclusively reserved for hold-to-pass.
+  // A single-finger swipe reveals Exit. A second touch cancels that gesture
+  // and is reserved for pinch-zoom; the side gutters remain hold-to-pass.
   document.addEventListener("pointerdown", event => {
     if (event.pointerType !== "touch" || !distractionFree) return;
     if (!event.isPrimary) { mobileDistractionExitGesture.cancel(); return; }
     const target = event.target;
-    if (areaSelectionMode || !ui.boardStage.contains(target) ||
+    if (areaSelectionMode || !ui.boardViewport.contains(target) ||
         target.closest?.(".hold-pass-handle") || target.closest?.("#distractionExit")) {
       mobileDistractionExitGesture.cancel();
       return;
@@ -2826,15 +2867,8 @@ function bindMobileDistractionExitGesture() {
     if (revealed) ui.distractionExit.hidden = false;
   }, { capture: true, passive: true });
   document.addEventListener("pointerup", event => {
-    if (event.pointerType === "touch" && mobileDistractionExitGesture.end(event.pointerId)) {
-      // A drag ending on the canvas can otherwise synthesize a click and play a stone.
-      suppressNextMobileDragClick = true;
-      if (mobileDragClickResetTimer !== null) clearTimeout(mobileDragClickResetTimer);
-      mobileDragClickResetTimer = setTimeout(() => {
-        suppressNextMobileDragClick = false;
-        mobileDragClickResetTimer = null;
-      }, 0);
-    }
+    if (event.pointerType === "touch" && mobileDistractionExitGesture.end(event.pointerId))
+      scheduleMobileBoardClickSuppression();
   }, true);
   document.addEventListener("pointercancel", event => {
     if (event.pointerType === "touch") mobileDistractionExitGesture.cancel();
@@ -2842,8 +2876,75 @@ function bindMobileDistractionExitGesture() {
 }
 bindMobileDistractionExitGesture();
 
+function bindDistractionFreePinchZoom() {
+  document.addEventListener("pointerdown", event => {
+    if (!distractionFree || event.pointerType !== "touch" || areaSelectionMode ||
+        !ui.boardViewport.contains(event.target)) return;
+    distractionZoomPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (distractionZoomPointers.size === 2 && distractionFreeFitSize > 0) {
+      const [first, second] = [...distractionZoomPointers.values()];
+      const rect = ui.boardViewport.getBoundingClientRect();
+      mobileDistractionExitGesture.cancel();
+      distractionPinchGesture = beginDistractionFreePinch({
+        first, second,
+        viewport: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
+        fitSize: distractionFreeFitSize,
+        zoom: distractionFreeZoom,
+        panX: distractionFreePanX,
+        panY: distractionFreePanY,
+      });
+      // Even a two-finger tap must not become a stone-placement click.
+      distractionPinchOccurred = true;
+      event.preventDefault();
+    } else if (distractionZoomPointers.size > 2) {
+      distractionPinchGesture = null;
+      mobileDistractionExitGesture.cancel();
+    }
+  }, { capture: true, passive: false });
+
+  document.addEventListener("pointermove", event => {
+    if (!distractionFree || event.pointerType !== "touch" ||
+        !distractionZoomPointers.has(event.pointerId)) return;
+    distractionZoomPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (!distractionPinchGesture || distractionZoomPointers.size !== 2) return;
+    const [first, second] = [...distractionZoomPointers.values()];
+    const rect = ui.boardViewport.getBoundingClientRect();
+    const next = updateDistractionFreePinch(distractionPinchGesture, {
+      first, second,
+      viewport: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
+      fitSize: distractionFreeFitSize,
+      maxZoom: MAX_DISTRACTION_FREE_ZOOM,
+    });
+    distractionFreeZoom = next.zoom;
+    distractionFreePanX = next.panX;
+    distractionFreePanY = next.panY;
+    applyDistractionFreeBoardView();
+    event.preventDefault();
+  }, { capture: true, passive: false });
+
+  document.addEventListener("pointerup", event => {
+    if (event.pointerType !== "touch" || !distractionZoomPointers.has(event.pointerId)) return;
+    distractionZoomPointers.delete(event.pointerId);
+    if (distractionZoomPointers.size < 2) distractionPinchGesture = null;
+    if (distractionZoomPointers.size === 0) {
+      if (distractionPinchOccurred) scheduleMobileBoardClickSuppression();
+      distractionPinchOccurred = false;
+    }
+  }, true);
+
+  document.addEventListener("pointercancel", event => {
+    if (event.pointerType === "touch" && distractionZoomPointers.has(event.pointerId))
+      clearDistractionPinchPointers();
+  }, true);
+}
+bindDistractionFreePinchZoom();
+
 function toggleDistraction(force = !distractionFree) {
   mobileDistractionExitGesture.cancel();
+  clearDistractionPinchPointers();
+  distractionFreeZoom = 1;
+  distractionFreePanX = 0;
+  distractionFreePanY = 0;
   ui.distractionExit.hidden = true;
   suppressNextMobileDragClick = false;
   if (mobileDragClickResetTimer !== null) clearTimeout(mobileDragClickResetTimer);

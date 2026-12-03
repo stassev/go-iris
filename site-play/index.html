@@ -188,7 +188,9 @@
       </div>
       <div id="boardStage" class="board-stage">
         <button id="holdPassLeft" class="hold-pass-handle hold-pass-left" type="button" disabled aria-label="Hold to pass"></button>
-        <canvas id="board" width="900" height="900" aria-label="Go board; click an empty intersection to play"></canvas>
+        <div id="boardViewport" class="board-viewport">
+          <canvas id="board" width="900" height="900" aria-label="Go board; click an empty intersection to play"></canvas>
+        </div>
         <button id="holdPassRight" class="hold-pass-handle hold-pass-right" type="button" disabled aria-label="Hold to pass"></button>
         <div id="boardPassToast" class="board-pass-toast" role="status" aria-live="polite" hidden><span id="boardPassToastText"></span></div>
       </div>

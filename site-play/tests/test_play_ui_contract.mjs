@@ -816,3 +816,15 @@ assert.match(speechDiagnostic, /soundend/);
 assert.match(speechDiagnostic, /no interim\/final result or nomatch/);
 
 assert.match(html, /href="speech-diagnostic\.html"[^>]*>Test browser speech recognition separately/);
+
+
+// The center viewport clips the zoomed board without taking over the pass gutters.
+assert.ok(html.includes('id="boardViewport" class="board-viewport"'), "board has a dedicated zoom viewport");
+assert.match(html, /id="boardViewport"[\s\S]*?id="board"/);
+assert.match(css, /body\.distraction-free #boardStage #boardViewport\{[^}]*overflow:hidden[^}]*touch-action:none/,
+  "pinch gestures are captured in the clipped center viewport");
+assert.match(app, /bindDistractionFreePinchZoom\(\)/);
+assert.match(app, /beginDistractionFreePinch\([\s\S]*?updateDistractionFreePinch\(/,
+  "two-finger movement updates zoom around a focal board point");
+assert.match(app, /function applyDistractionFreeBoardView\([\s\S]*?--df-pan-x[\s\S]*?--df-pan-y/,
+  "zoom and pan are applied without changing board backing coordinates");

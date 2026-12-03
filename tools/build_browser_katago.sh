@@ -346,6 +346,7 @@ PLAY_BROWSER_TESTS=(
   test_analysis_score.mjs
   test_auto_play_control.mjs
   test_board_geometry.mjs
+  test_distraction_free_zoom.mjs
   test_browser_katago.mjs
   test_browser_katago_fallback.mjs
   test_browser_katago_settings.mjs
