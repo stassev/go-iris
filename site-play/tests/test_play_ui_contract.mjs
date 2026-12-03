@@ -516,14 +516,10 @@ assert.doesNotMatch(app, /Press and hold the black margin beside the board to pa
 assert.match(app, /Press Start AI button to begin play\./);
 assert.match(app, /AI is paused\. Use Start AI or Resume AI to continue\./);
 assert.match(app, /const AI_RESUMED_BOARD_NOTICE = "AI resumed\."/);
-assert.ok(app.includes('const MOBILE_BOARD_GUIDANCE_NOTICE = "Press and hold either black margin beside the orange board to pass. Swipe on the board to reveal Exit.";'));
-assert.ok(app.includes('const DESKTOP_BOARD_GUIDANCE_NOTICE = "Press and hold either black margin beside the orange board to pass, or press Esc to exit distraction-free mode.";'));
-assert.ok(app.includes("function isMobileTouchDevice() {") && app.includes("const userAgentMobile = navigator.userAgentData?.mobile;") && app.includes('if (typeof userAgentMobile === "boolean") return userAgentMobile;'));
-assert.ok(app.includes("/\\b(?:iPhone|iPad|iPod|Android.*Mobile|Windows Phone|IEMobile)\\b/i.test(userAgent)") && app.includes('window.matchMedia?.("(pointer: coarse)")?.matches === true') && app.includes('window.matchMedia?.("(hover: none)")?.matches === true'));
-assert.ok(app.includes("function distractionFreeEntryNotice() {") && app.includes("const isMobile = isMobileTouchDevice();") && app.includes("if (hasAssignedAiPlayer() && autoAiPaused) {") && !app.includes("navigator.maxTouchPoints"));
-assert.ok(app.includes('const exitNotice = isMobile') && app.includes('"Swipe on the board to reveal Exit."') && app.includes('"Press Esc to exit distraction-free mode."'));
-assert.match(app, /return `${AI_PAUSED_BOARD_NOTICE} ${exitNotice}`;/,
-  "the paused-AI notice keeps its original wording and appends the appropriate exit instruction");
+assert.ok(app.includes('const DISTRACTION_FREE_GUIDANCE_NOTICE = "Press and hold either black margin beside the orange board to pass. Press Esc or swipe on the orange board to reveal Exit.";'));
+assert.ok(app.includes("function distractionFreeEntryNotice() {") && app.includes("return DISTRACTION_FREE_GUIDANCE_NOTICE;") && app.includes("Press Esc or swipe on the orange board to reveal Exit."));
+assert.ok(app.includes('return `${AI_PAUSED_BOARD_NOTICE} Press Esc or swipe on the orange board to reveal Exit.`;'), "paused AI keeps its original wording and appends both exit methods");
+assert.ok(!app.includes("isMobileTouchDevice") && !app.includes("minimumPressMs"));
 assert.ok(app.includes("const notice = distractionFreeEntryNotice();"));
 assert.doesNotMatch(app, /AI_ACTIVE_BOARD_NOTICE/);
 assert.match(app, /showBoardNotice\(AI_PAUSED_BOARD_NOTICE\)/);
@@ -531,6 +527,7 @@ assert.match(app, /showBoardNotice\(AI_RESUMED_BOARD_NOTICE\)/);
 assert.match(app, /function showBoardNotice\(message, durationMs = 4200\)[\s\S]*?ui\.boardPassToastText\.textContent = String\(message\)[\s\S]*?ui\.boardPassToast\.hidden = false/,
   "AI state notices use the same centered board toast as pass feedback");
 assert.match(app, /Press and hold either black side margin to pass\./);
+assert.match(css, /body\.distraction-free #boardStage #board\{[^}]*touch-action:none;[^}]*user-select:none/,\n  "the orange board owns touch gestures in distraction-free mode so Android does not cancel the swipe for page navigation");
 assert.match(css, /body\.distraction-free #boardStage\{position:relative;display:grid;grid-template-columns:clamp\(18px,2vw,26px\) minmax\(0,1fr\) clamp\(18px,2vw,26px\)/,
   "distraction-free board stage reserves pass-control gutters outside its center column");
 assert.match(css, /body\.distraction-free \.hold-pass-handle\{display:block/);

@@ -126,7 +126,7 @@ let activeSearchKind = null;
 let gameClock = createGameClock({ mode: "off" });
 let serviceWorkerReady = null;
 let distractionFree = false;
-const mobileDistractionExitGesture = createDistractionExitGesture({ minimumPressMs: 180, minimumDistancePx: 42 });
+const mobileDistractionExitGesture = createDistractionExitGesture({ minimumDistancePx: 42 });
 let suppressNextMobileDragClick = false;
 let mobileDragClickResetTimer = null;
 let showCoordinates = false;
@@ -142,26 +142,12 @@ let passToastTimer = null;
 let analysisSpoilerNoticeTimer = null;
 const AI_PAUSED_BOARD_NOTICE = "AI is paused. Use Start AI or Resume AI to continue.";
 const AI_RESUMED_BOARD_NOTICE = "AI resumed.";
-const MOBILE_BOARD_GUIDANCE_NOTICE = "Press and hold either black margin beside the orange board to pass. Swipe on the board to reveal Exit.";
-const DESKTOP_BOARD_GUIDANCE_NOTICE = "Press and hold either black margin beside the orange board to pass, or press Esc to exit distraction-free mode.";
-function isMobileTouchDevice() {
-  const userAgentMobile = navigator.userAgentData?.mobile;
-  if (typeof userAgentMobile === "boolean") return userAgentMobile;
-  const userAgent = String(navigator.userAgent || "");
-  if (/\b(?:iPhone|iPad|iPod|Android.*Mobile|Windows Phone|IEMobile)\b/i.test(userAgent)) return true;
-  const hasCoarsePrimaryPointer = window.matchMedia?.("(pointer: coarse)")?.matches === true;
-  const hasNoHover = window.matchMedia?.("(hover: none)")?.matches === true;
-  return hasCoarsePrimaryPointer && hasNoHover;
-}
+const DISTRACTION_FREE_GUIDANCE_NOTICE = "Press and hold either black margin beside the orange board to pass. Press Esc or swipe on the orange board to reveal Exit.";
 function distractionFreeEntryNotice() {
-  const isMobile = isMobileTouchDevice();
   if (hasAssignedAiPlayer() && autoAiPaused) {
-    const exitNotice = isMobile
-      ? "Swipe on the board to reveal Exit."
-      : "Press Esc to exit distraction-free mode."; 
-    return `${AI_PAUSED_BOARD_NOTICE} ${exitNotice}`;
+    return `${AI_PAUSED_BOARD_NOTICE} Press Esc or swipe on the orange board to reveal Exit.`;
   }
-  return isMobile ? MOBILE_BOARD_GUIDANCE_NOTICE : DESKTOP_BOARD_GUIDANCE_NOTICE;
+  return DISTRACTION_FREE_GUIDANCE_NOTICE;
 }
 let passToastSwitchTimer = null;
 const holdPassBindings = [];
