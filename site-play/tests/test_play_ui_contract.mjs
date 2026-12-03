@@ -837,5 +837,7 @@ assert.match(app, /target\.closest\?\.\("#distractionExit"\) \|\|\s*distractionF
   "the Exit swipe recognizer is disabled while the board has pan room");
 assert.match(app, /distractionSingleTouchPan = beginDistractionFreePan/);
 assert.match(app, /updateDistractionFreePan\(distractionSingleTouchPan/);
+assert.match(app, /distractionSingleTouchPan\.pointerId = event\.pointerId/,
+  "the single-finger pan state is associated with the touch that started it");
 assert.match(app, /if \(distractionSingleTouchPanMoved\) scheduleMobileBoardClickSuppression\(\)/,
   "a one-finger pan cannot synthesize a stone-placement click");
