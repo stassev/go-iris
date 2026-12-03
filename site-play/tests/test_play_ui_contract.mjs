@@ -495,11 +495,13 @@ assert.match(app, /passToastTimer = setTimeout\(hideBoardPassToast, plan\.durati
 assert.match(app, /durationMs: 1100/);
 assert.match(app, /player\(node\.nextColor\) !== "human"/, "hold-to-pass is available only to the locally controlled human player");
 assert.match(app, /holdPassGate\.acquire\(handle\)/, "a single hold gate prevents overlap across both gutters");
-assert.match(css, /\\.hold-pass-handle\\{[^}]*touch-action:none[^}]*-webkit-touch-callout:none[^}]*-webkit-tap-highlight-color:transparent/,
+assert.ok(css.includes("touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent"),
   "mobile pass gutters disable native touch callouts, selection and tap highlighting");
-assert.match(app, /function suppressHoldPassContextMenu\\(event\\)[\\s\\S]*?event\\.preventDefault\\(\\);[\\s\\S]*?event\\.stopPropagation\\(\\)/,
+assert.ok(app.includes('function suppressHoldPassContextMenu(event) {') &&
+  app.includes('if (!distractionFree || !event.target?.closest?.(".hold-pass-handle")) return;') &&
+  app.includes('event.preventDefault();') && app.includes('event.stopPropagation();'),
   "a capture-phase handler prevents Android long-press context menus over pass gutters");
-assert.match(app, /document\\.addEventListener\\("contextmenu", suppressHoldPassContextMenu, true\\)/,
+assert.ok(app.includes('document.addEventListener("contextmenu", suppressHoldPassContextMenu, true);'),
   "context menus are intercepted before the browser's default handling");
 assert.match(app, /Keep the lock through completion until release/, "a completed hold remains locked until pointerup/keyup");
 assert.match(app, /requestAnimationFrame\(animate\)/);
