@@ -37,3 +37,53 @@ export function updateDistractionFreePinch(pinch,{first,second,viewport,fitSize,
   const maxX=Math.max(0,(size-r.width)/2),maxY=Math.max(0,(size-r.height)/2);
   return{zoom,panX:clamp(rawX,-maxX,maxX),panY:clamp(rawY,-maxY,maxY)};
 }
+
+
+/** Record the finger and current board translation for a one-finger pan. */
+export function beginDistractionFreePan({ point: start, panX = 0, panY = 0 }) {
+  const p = point(start, "point");
+  return {
+    startX: p.x,
+    startY: p.y,
+    startPanX: finite(panX, "panX"),
+    startPanY: finite(panY, "panY"),
+  };
+}
+
+/**
+ * Translate a zoomed board by the finger's movement. Movement is clamped at
+ * board edges, but the moved flag follows finger travel so a drag never
+ * becomes an accidental stone-placement click, even when an edge is reached.
+ */
+export function updateDistractionFreePan(gesture, {
+  point: current, viewport, fitSize, zoom,
+  movementThresholdPx = 5,
+}) {
+  if (!gesture || typeof gesture !== "object") throw new TypeError("pan gesture is required.");
+  const p = point(current, "point");
+  const r = viewportRect({ left: 0, top: 0, ...viewport });
+  const base = finite(fitSize, "fitSize");
+  const scale = finite(zoom, "zoom");
+  const threshold = finite(movementThresholdPx, "movementThresholdPx");
+  if (base <= 0 || scale < MIN_DISTRACTION_FREE_ZOOM || scale > MAX_DISTRACTION_FREE_ZOOM)
+    throw new RangeError("board size and zoom must be positive and within the supported zoom limits.");
+  if (threshold < 0) throw new RangeError("movementThresholdPx must be non-negative.");
+  const dx = p.x - gesture.startX;
+  const dy = p.y - gesture.startY;
+  const boardSize = base * scale;
+  const maxPanX = Math.max(0, (boardSize - r.width) / 2);
+  const maxPanY = Math.max(0, (boardSize - r.height) / 2);
+  return {
+    panX: clamp(gesture.startPanX + dx, -maxPanX, maxPanX),
+    panY: clamp(gesture.startPanY + dy, -maxPanY, maxPanY),
+    moved: Math.hypot(dx, dy) >= threshold,
+  };
+}
+
+/** True only when the enlarged board actually overflows the visible viewport. */
+export function distractionFreeBoardCanPan({ viewport, fitSize, zoom = MIN_DISTRACTION_FREE_ZOOM }) {
+  const r = viewportRect({ left: 0, top: 0, ...viewport });
+  const boardSize = finite(fitSize, "fitSize") * finite(zoom, "zoom");
+  if (boardSize <= 0) throw new RangeError("fitSize and zoom must produce a positive board size.");
+  return boardSize > r.width + 1 || boardSize > r.height + 1;
+}

@@ -828,3 +828,16 @@ assert.match(app, /beginDistractionFreePinch\([\s\S]*?updateDistractionFreePinch
   "two-finger movement updates zoom around a focal board point");
 assert.match(app, /function applyDistractionFreeBoardView\([\s\S]*?--df-pan-x[\s\S]*?--df-pan-y/,
   "zoom and pan are applied without changing board backing coordinates");
+
+
+// When the board overflows, one-finger swipes pan rather than reveal Exit;
+// the Exit gesture is retained only for the fit-to-screen board.
+assert.match(app, /function distractionFreeBoardCanPan\(\)/);
+assert.match(app, /target\.closest\?\.\("#distractionExit"\) \|\|\s*distractionFreeBoardCanPan\(\)/,
+  "the Exit swipe recognizer is disabled while the board has pan room");
+assert.match(app, /distractionSingleTouchPan = beginDistractionFreePan/);
+assert.match(app, /updateDistractionFreePan\(distractionSingleTouchPan/);
+assert.match(app, /distractionSingleTouchPan\.pointerId = event\.pointerId/,
+  "the single-finger pan state is associated with the touch that started it");
+assert.match(app, /if \(distractionSingleTouchPanMoved\) scheduleMobileBoardClickSuppression\(\)/,
+  "a one-finger pan cannot synthesize a stone-placement click");

@@ -16,7 +16,7 @@ import { createSerializedDownloadQueue, downloadVerifiedModel } from "./model-do
 import { inspectKataGoNetworkFile, importedNetworkId, safeOriginalNetworkFilename } from "./network-import.mjs";
 import { createHoldPassGate, createHoldPassGesture, passToastPlan } from "./pass-feedback.mjs";
 import { createDistractionExitGesture } from "./distraction-exit-gesture.mjs";
-import { beginDistractionFreePinch, updateDistractionFreePinch } from "./distraction-free-zoom.mjs";
+import { beginDistractionFreePinch, updateDistractionFreePinch, beginDistractionFreePan, updateDistractionFreePan } from "./distraction-free-zoom.mjs";
 import { DEFAULT_ANALYSIS_NETWORK, analysisNodesForGame, resolveAnalysisNetwork, winratePerspectiveColor } from "./analysis-config.mjs";
 import { blackPerspectiveLead, scoreLeadGraphPoints, scoreLeadGraphLinePoints, normalizeAnalysisVisits, symmetricLeadAxis } from "./analysis-score.mjs";
 import { autoPlayControlState } from "./auto-play-control.mjs";
@@ -131,6 +131,8 @@ const mobileDistractionExitGesture = createDistractionExitGesture({ minimumDista
 const distractionZoomPointers = new Map();
 let distractionPinchGesture = null;
 let distractionPinchOccurred = false;
+let distractionSingleTouchPan = null;
+let distractionSingleTouchPanMoved = false;
 let distractionFreeFitSize = 0;
 let distractionFreeZoom = 1;
 let distractionFreePanX = 0;
@@ -2814,6 +2816,13 @@ if (typeof ResizeObserver !== "undefined") {
   distractionFitObserver.observe(ui.physicalSessionPanel);
 }
 
+function distractionFreeBoardCanPan() {
+  if (!distractionFree || distractionFreeFitSize <= 0) return false;
+  const viewport = ui.boardViewport.getBoundingClientRect();
+  const boardSize = distractionFreeFitSize * distractionFreeZoom;
+  return boardSize > viewport.width + 1 || boardSize > viewport.height + 1;
+}
+
 function applyDistractionFreeBoardView() {
   if (!distractionFree || distractionFreeFitSize <= 0) return;
   const viewport = ui.boardViewport.getBoundingClientRect();
@@ -2840,6 +2849,8 @@ function clearDistractionPinchPointers() {
   distractionZoomPointers.clear();
   distractionPinchGesture = null;
   distractionPinchOccurred = false;
+  distractionSingleTouchPan = null;
+  distractionSingleTouchPanMoved = false;
 }
 
 function bindMobileDistractionExitGesture() {
@@ -2850,7 +2861,10 @@ function bindMobileDistractionExitGesture() {
     if (!event.isPrimary) { mobileDistractionExitGesture.cancel(); return; }
     const target = event.target;
     if (areaSelectionMode || !ui.boardViewport.contains(target) ||
-        target.closest?.(".hold-pass-handle") || target.closest?.("#distractionExit")) {
+        target.closest?.(".hold-pass-handle") || target.closest?.("#distractionExit") ||
+        distractionFreeBoardCanPan()) {
+      // Exit is a one-finger swipe affordance only while the whole board fits.
+      // Once enlarged, a one-finger swipe is reserved for panning the board.
       mobileDistractionExitGesture.cancel();
       return;
     }
@@ -2881,7 +2895,20 @@ function bindDistractionFreePinchZoom() {
     if (!distractionFree || event.pointerType !== "touch" || areaSelectionMode ||
         !ui.boardViewport.contains(event.target)) return;
     distractionZoomPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (distractionZoomPointers.size === 1 && distractionFreeBoardCanPan()) {
+      // At zoom > fit, a single finger drags the board instead of revealing Exit.
+      distractionSingleTouchPan = beginDistractionFreePan({
+        point: { x: event.clientX, y: event.clientY },
+        panX: distractionFreePanX,
+        panY: distractionFreePanY,
+      });
+      distractionSingleTouchPan.pointerId = event.pointerId;
+      distractionSingleTouchPanMoved = false;
+      mobileDistractionExitGesture.cancel();
+    }
     if (distractionZoomPointers.size === 2 && distractionFreeFitSize > 0) {
+      distractionSingleTouchPan = null;
+      distractionSingleTouchPanMoved = false;
       const [first, second] = [...distractionZoomPointers.values()];
       const startDistance = Math.hypot(second.x - first.x, second.y - first.y);
       const rect = ui.boardViewport.getBoundingClientRect();
@@ -2907,6 +2934,22 @@ function bindDistractionFreePinchZoom() {
     if (!distractionFree || event.pointerType !== "touch" ||
         !distractionZoomPointers.has(event.pointerId)) return;
     distractionZoomPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (distractionSingleTouchPan && distractionZoomPointers.size === 1 &&
+        distractionSingleTouchPan.pointerId === event.pointerId) {
+      const rect = ui.boardViewport.getBoundingClientRect();
+      const nextPan = updateDistractionFreePan(distractionSingleTouchPan, {
+        point: { x: event.clientX, y: event.clientY },
+        viewport: { width: rect.width, height: rect.height },
+        fitSize: distractionFreeFitSize,
+        zoom: distractionFreeZoom,
+      });
+      distractionFreePanX = nextPan.panX;
+      distractionFreePanY = nextPan.panY;
+      distractionSingleTouchPanMoved ||= nextPan.moved;
+      applyDistractionFreeBoardView();
+      event.preventDefault();
+      return;
+    }
     if (!distractionPinchGesture || distractionZoomPointers.size !== 2) return;
     const [first, second] = [...distractionZoomPointers.values()];
     if (Math.hypot(second.x - first.x, second.y - first.y) < 1) {
@@ -2929,11 +2972,29 @@ function bindDistractionFreePinchZoom() {
 
   document.addEventListener("pointerup", event => {
     if (event.pointerType !== "touch" || !distractionZoomPointers.has(event.pointerId)) return;
+    if (distractionSingleTouchPan?.pointerId === event.pointerId) {
+      if (distractionSingleTouchPanMoved) scheduleMobileBoardClickSuppression();
+      distractionSingleTouchPan = null;
+      distractionSingleTouchPanMoved = false;
+    }
     distractionZoomPointers.delete(event.pointerId);
     if (distractionZoomPointers.size < 2) distractionPinchGesture = null;
+    if (distractionZoomPointers.size === 1 && distractionFreeBoardCanPan()) {
+      // Continue with one-finger panning if the user lifts one finger after a pinch.
+      const [remainingId, remainingPoint] = [...distractionZoomPointers.entries()][0];
+      distractionSingleTouchPan = beginDistractionFreePan({
+        point: remainingPoint,
+        panX: distractionFreePanX,
+        panY: distractionFreePanY,
+      });
+      distractionSingleTouchPan.pointerId = remainingId;
+      distractionSingleTouchPanMoved = false;
+    }
     if (distractionZoomPointers.size === 0) {
       if (distractionPinchOccurred) scheduleMobileBoardClickSuppression();
       distractionPinchOccurred = false;
+      distractionSingleTouchPan = null;
+      distractionSingleTouchPanMoved = false;
     }
   }, true);
 
