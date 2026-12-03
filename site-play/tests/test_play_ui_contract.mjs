@@ -516,10 +516,12 @@ assert.doesNotMatch(app, /Press and hold the black margin beside the board to pa
 assert.match(app, /Press Start AI button to begin play\./);
 assert.match(app, /AI is paused\. Use Start AI or Resume AI to continue\./);
 assert.match(app, /const AI_RESUMED_BOARD_NOTICE = "AI resumed\."/);
-assert.ok(app.includes('const MOBILE_BOARD_GUIDANCE_NOTICE = "Press and hold either black margin beside the orange board to pass. Press and drag on the board to reveal Exit.";'));
+assert.ok(app.includes('const MOBILE_BOARD_GUIDANCE_NOTICE = "Press and hold either black margin beside the orange board to pass. Swipe on the board to reveal Exit.";'));
 assert.ok(app.includes('const DESKTOP_BOARD_GUIDANCE_NOTICE = "Press and hold either black margin beside the orange board to pass, or press Esc to exit distraction-free mode.";'));
-assert.ok(app.includes("function distractionFreeEntryNotice() {") && app.includes("if (hasAssignedAiPlayer() && autoAiPaused) {") && app.includes('Number(navigator.maxTouchPoints || 0) > 0') && app.includes('window.matchMedia?.("(pointer: coarse)").matches === true'));
-assert.ok(app.includes('const exitNotice = hasTouchInput') && app.includes('"Press and drag on the board to reveal Exit."') && app.includes('"Press Esc to exit distraction-free mode."'));
+assert.ok(app.includes("function isMobileTouchDevice() {") && app.includes("const userAgentMobile = navigator.userAgentData?.mobile;") && app.includes('if (typeof userAgentMobile === "boolean") return userAgentMobile;'));
+assert.ok(app.includes("/\\b(?:iPhone|iPad|iPod|Android.*Mobile|Windows Phone|IEMobile)\\b/i.test(userAgent)") && app.includes('window.matchMedia?.("(pointer: coarse)")?.matches === true') && app.includes('window.matchMedia?.("(hover: none)")?.matches === true'));
+assert.ok(app.includes("function distractionFreeEntryNotice() {") && app.includes("const isMobile = isMobileTouchDevice();") && app.includes("if (hasAssignedAiPlayer() && autoAiPaused) {") && !app.includes("navigator.maxTouchPoints"));
+assert.ok(app.includes('const exitNotice = isMobile') && app.includes('"Swipe on the board to reveal Exit."') && app.includes('"Press Esc to exit distraction-free mode."'));
 assert.match(app, /return `${AI_PAUSED_BOARD_NOTICE} ${exitNotice}`;/,
   "the paused-AI notice keeps its original wording and appends the appropriate exit instruction");
 assert.ok(app.includes("const notice = distractionFreeEntryNotice();"));
