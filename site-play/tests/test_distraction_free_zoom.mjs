@@ -15,9 +15,6 @@ const edgeStart=beginDistractionFreePinch({first:{x:0,y:100},second:{x:20,y:100}
 assert.equal(updateDistractionFreePinch(edgeStart,{first:{x:-990,y:100},second:{x:-970,y:100},viewport,fitSize:200}).panX,-100);
 assert.throws(()=>beginDistractionFreePinch({first:{x:1,y:1},second:{x:1,y:1},viewport,fitSize:200}),/at least one pixel/);
 assert.throws(()=>beginDistractionFreePinch({first:{x:1,y:1},second:{x:2,y:2},viewport:{...viewport,width:0},fitSize:200}),/dimensions must be positive/);
-console.log("Distraction-free pinch zoom tests passed.");
-
-
 // One-finger swipe translates a zoomed board; at fit-to-screen there is
 // nowhere to pan, so the UI can reserve a swipe for revealing Exit instead.
 assert.equal(distractionFreeBoardCanPan({viewport:{width:200,height:200},fitSize:200,zoom:1}),false);
@@ -45,3 +42,5 @@ const fittedPan=updateDistractionFreePan(panStart,{
 assert.equal(fittedPan.panX,0);
 assert.equal(fittedPan.panY,0);
 assert.equal(fittedPan.moved,true,"a swipe on a fitted board can be recognized separately from panning");
+
+console.log("Distraction-free pinch zoom and pan tests passed.");
