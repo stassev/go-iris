@@ -204,10 +204,14 @@ assert.match(app, /item\.visitLabel/);
 assert.match(app, /item\.percentLabel/);
 
 // Model download feedback is transient and is shown only for active downloads.
+// Development uses the root-level Python relay; deployed sites use the same-origin PHP streaming endpoint.
+assert.match(app, /endpoint:\s*\["localhost",\s*"127\.0\.0\.1",\s*"::1"\]\.includes\(globalThis\.location\?\.hostname\)/, "local model relay selection is restricted to loopback hosts");
+assert.match(app, /\?\s*`\.\.\/__model-download__\/\$\{id\}`/, "local development streams models through the Python relay");
+assert.match(app, /:\s*new URL\(`\.\/model-download\.php\?model=\$\{encodeURIComponent\(id\)\}`[,]\s*document\.baseURI\)\.href/, "hosted model downloads use the same-origin PHP endpoint");
 assert.match(html, /id="modelDownloadProgress"[^>]*hidden/);
 assert.match(html, /id="modelDownloadProgressBar"/);
 assert.doesNotMatch(html, /firstUseNotice|firstUseProgress/);
-assert.match(app, /endpoint:\s*`\.\.\/__model-download__\/\$\{id\}`/);
+
 assert.match(app, /hideModelDownloadProgress\(\)/);
 assert.doesNotMatch(app, /https:\/\/(?:media\.katagotraining\.org|github\.com\/lightvector\/KataGo\/releases|huggingface\.co\/salty-flower)/, "the browser must never fetch model hosts directly");
 assert.match(app, /createSerializedDownloadQueue/);
@@ -587,7 +591,7 @@ assert.match(app, /const KATAGO_DEFAULT_VISITS = 500/);
 assert.match(app, /Number\(profile\.threads\) === 2\) profile\.threads = 8/);
 assert.match(engine, /threads = 8/);
 assert.match(engine, /threadCount > 8/);
-console.log("Play UI, autoplay, import, engine settings, network-panel and distraction-free contracts passed");
+
 
 
 assert.match(html, /id="modelDownloadProgress"[^>]*hidden/);
@@ -841,3 +845,5 @@ assert.match(app, /distractionSingleTouchPan\.pointerId = event\.pointerId/,
   "the single-finger pan state is associated with the touch that started it");
 assert.match(app, /if \(distractionSingleTouchPanMoved\) scheduleMobileBoardClickSuppression\(\)/,
   "a one-finger pan cannot synthesize a stone-placement click");
+
+console.log("Play UI, autoplay, import, engine settings, network-panel and distraction-free contracts passed");
