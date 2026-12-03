@@ -516,8 +516,11 @@ assert.doesNotMatch(app, /Press and hold the black margin beside the board to pa
 assert.match(app, /Press Start AI button to begin play\./);
 assert.match(app, /AI is paused\. Use Start AI or Resume AI to continue\./);
 assert.match(app, /const AI_RESUMED_BOARD_NOTICE = "AI resumed\."/);
-assert.match(app, /const AI_ACTIVE_BOARD_NOTICE = "AI is active\."/);
-assert.match(app, /autoAiPaused \? AI_PAUSED_BOARD_NOTICE : AI_ACTIVE_BOARD_NOTICE/);
+assert.match(app, /const MOBILE_BOARD_GUIDANCE_NOTICE = "Press and hold either black margin beside the orange board to pass\\. Press and drag on the board to reveal Exit\\."/);
+assert.match(app, /const DESKTOP_BOARD_GUIDANCE_NOTICE = "Press and hold either black margin beside the orange board to pass, or press Esc to exit distraction-free mode\\."/);
+assert.match(app, /function distractionFreeEntryNotice\\(\\)[\\s\\S]*?hasAssignedAiPlayer\\(\\) && autoAiPaused[\\s\\S]*?AI_PAUSED_BOARD_NOTICE[\\s\\S]*?navigator\\.maxTouchPoints[\\s\\S]*?pointer: coarse[\\s\\S]*?MOBILE_BOARD_GUIDANCE_NOTICE : DESKTOP_BOARD_GUIDANCE_NOTICE/);
+assert.match(app, /const notice = distractionFreeEntryNotice\\(\\);/);
+assert.doesNotMatch(app, /AI_ACTIVE_BOARD_NOTICE|AI is active\\./);
 assert.match(app, /showBoardNotice\(AI_PAUSED_BOARD_NOTICE\)/);
 assert.match(app, /showBoardNotice\(AI_RESUMED_BOARD_NOTICE\)/);
 assert.match(app, /function showBoardNotice\(message, durationMs = 4200\)[\s\S]*?ui\.boardPassToastText\.textContent = String\(message\)[\s\S]*?ui\.boardPassToast\.hidden = false/,

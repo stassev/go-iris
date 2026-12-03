@@ -142,7 +142,14 @@ let passToastTimer = null;
 let analysisSpoilerNoticeTimer = null;
 const AI_PAUSED_BOARD_NOTICE = "AI is paused. Use Start AI or Resume AI to continue.";
 const AI_RESUMED_BOARD_NOTICE = "AI resumed.";
-const AI_ACTIVE_BOARD_NOTICE = "AI is active.";
+const MOBILE_BOARD_GUIDANCE_NOTICE = "Press and hold either black margin beside the orange board to pass. Press and drag on the board to reveal Exit.";
+const DESKTOP_BOARD_GUIDANCE_NOTICE = "Press and hold either black margin beside the orange board to pass, or press Esc to exit distraction-free mode.";
+function distractionFreeEntryNotice() {
+  if (hasAssignedAiPlayer() && autoAiPaused) return AI_PAUSED_BOARD_NOTICE;
+  const hasTouchInput = Number(navigator.maxTouchPoints || 0) > 0 ||
+    window.matchMedia?.("(pointer: coarse)").matches === true;
+  return hasTouchInput ? MOBILE_BOARD_GUIDANCE_NOTICE : DESKTOP_BOARD_GUIDANCE_NOTICE;
+}
 let passToastSwitchTimer = null;
 const holdPassBindings = [];
 const holdPassGate = createHoldPassGate();
@@ -2856,9 +2863,7 @@ function toggleDistraction(force = !distractionFree) {
   requestAnimationFrame(() => {
     if (tree) drawBoard();
     if (distractionFree && tree) {
-      const notice = hasAssignedAiPlayer()
-        ? autoAiPaused ? AI_PAUSED_BOARD_NOTICE : AI_ACTIVE_BOARD_NOTICE
-        : "Press and hold either black side margin to pass.";
+      const notice = distractionFreeEntryNotice();
       showBoardNotice(notice, 5200);
     }
   });
