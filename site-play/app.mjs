@@ -145,9 +145,14 @@ const AI_RESUMED_BOARD_NOTICE = "AI resumed.";
 const MOBILE_BOARD_GUIDANCE_NOTICE = "Press and hold either black margin beside the orange board to pass. Press and drag on the board to reveal Exit.";
 const DESKTOP_BOARD_GUIDANCE_NOTICE = "Press and hold either black margin beside the orange board to pass, or press Esc to exit distraction-free mode.";
 function distractionFreeEntryNotice() {
-  if (hasAssignedAiPlayer() && autoAiPaused) return AI_PAUSED_BOARD_NOTICE;
   const hasTouchInput = Number(navigator.maxTouchPoints || 0) > 0 ||
     window.matchMedia?.("(pointer: coarse)").matches === true;
+  if (hasAssignedAiPlayer() && autoAiPaused) {
+    const exitNotice = hasTouchInput
+      ? "Press and drag on the board to reveal Exit."
+      : "Press Esc to exit distraction-free mode."; 
+    return `${AI_PAUSED_BOARD_NOTICE} ${exitNotice}`;
+  }
   return hasTouchInput ? MOBILE_BOARD_GUIDANCE_NOTICE : DESKTOP_BOARD_GUIDANCE_NOTICE;
 }
 let passToastSwitchTimer = null;

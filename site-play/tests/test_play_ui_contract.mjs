@@ -518,7 +518,10 @@ assert.match(app, /AI is paused\. Use Start AI or Resume AI to continue\./);
 assert.match(app, /const AI_RESUMED_BOARD_NOTICE = "AI resumed\."/);
 assert.ok(app.includes('const MOBILE_BOARD_GUIDANCE_NOTICE = "Press and hold either black margin beside the orange board to pass. Press and drag on the board to reveal Exit.";'));
 assert.ok(app.includes('const DESKTOP_BOARD_GUIDANCE_NOTICE = "Press and hold either black margin beside the orange board to pass, or press Esc to exit distraction-free mode.";'));
-assert.ok(app.includes("function distractionFreeEntryNotice() {") && app.includes("if (hasAssignedAiPlayer() && autoAiPaused) return AI_PAUSED_BOARD_NOTICE;") && app.includes('Number(navigator.maxTouchPoints || 0) > 0') && app.includes('window.matchMedia?.("(pointer: coarse)").matches === true'));
+assert.ok(app.includes("function distractionFreeEntryNotice() {") && app.includes("if (hasAssignedAiPlayer() && autoAiPaused) {") && app.includes('Number(navigator.maxTouchPoints || 0) > 0') && app.includes('window.matchMedia?.("(pointer: coarse)").matches === true'));
+assert.ok(app.includes('const exitNotice = hasTouchInput') && app.includes('"Press and drag on the board to reveal Exit."') && app.includes('"Press Esc to exit distraction-free mode."'));
+assert.match(app, /return `${AI_PAUSED_BOARD_NOTICE} ${exitNotice}`;/,
+  "the paused-AI notice keeps its original wording and appends the appropriate exit instruction");
 assert.ok(app.includes("const notice = distractionFreeEntryNotice();"));
 assert.doesNotMatch(app, /AI_ACTIVE_BOARD_NOTICE/);
 assert.match(app, /showBoardNotice\(AI_PAUSED_BOARD_NOTICE\)/);
