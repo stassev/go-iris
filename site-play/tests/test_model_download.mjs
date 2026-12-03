@@ -158,8 +158,8 @@ console.log("Serialized model-download queue keeps shared progress visible until
         return new Response(JSON.stringify({ jobId: "0123456789abcdefghijklmnopqrstuv", status: "connecting" }), { status: 202 });
       if (path.startsWith("/__model-download-progress__/")) {
         polls++;
-        if (polls === 1) return Response.json({ status: "downloading", loaded: 3, total: 7 });
-        return Response.json({ status: "complete", loaded: 7, total: 7, bytes: 7, sha256,
+        if (polls === 1) return Response.json({ status: "downloading", loaded: 3, total: payload.byteLength });
+        return Response.json({ status: "complete", loaded: payload.byteLength, total: payload.byteLength, bytes: payload.byteLength, sha256,
           source: "official", format: "katago-binary-gzip", decompressedBytes: 1000 });
       }
       if (path.startsWith("/__model-download-file__/"))
@@ -191,7 +191,7 @@ console.log("Serialized model-download queue keeps shared progress visible until
       if (path === "/__model-download__/tf3b11c768")
         return new Response(JSON.stringify({ jobId: "0123456789abcdefghijklmnopqrstuv" }), { status: 202 });
       if (path.startsWith("/__model-download-progress__/"))
-        return Response.json({ status: "complete", loaded: 7, total: 7, bytes: 7, sha256: "0".repeat(64),
+        return Response.json({ status: "complete", loaded: payload.byteLength, total: payload.byteLength, bytes: payload.byteLength, sha256: "0".repeat(64),
           source: "official", format: "katago-binary-gzip", decompressedBytes: 1000 });
       if (path.startsWith("/__model-download-file__/"))
         return chunkedResponse(payload, { "X-Model-SHA256": "0".repeat(64),
