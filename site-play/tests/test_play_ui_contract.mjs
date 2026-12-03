@@ -22,7 +22,7 @@ const photoCss = await readFile(new URL("../../site-browser/styles.css", import.
 
 assert.ok(html.includes("<title>GO IRIS — Go Offline Image Recognition &amp; Intelligence System</title>"),
   "browser tab title spells out the GO IRIS name");
-assert.ok(html.includes("<h1>GO IRIS</h1>"), "visible Play heading uses the GO IRIS name");
+assert.ok(html.includes("<h1>GO IRIS — Go Offline Image Recognition &amp; Intelligence System</h1>"), "visible Play heading uses the full GO IRIS name");
 assert.ok(html.includes("PLAY · STUDY · RECOGNIZE"), "the Play page describes both study and play");
 assert.ok(rootPage.includes("<title>GO IRIS — Go Offline Image Recognition &amp; Intelligence System</title>"),
   "the root redirect has the GO IRIS browser title");
