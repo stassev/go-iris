@@ -527,7 +527,8 @@ assert.match(app, /showBoardNotice\(AI_RESUMED_BOARD_NOTICE\)/);
 assert.match(app, /function showBoardNotice\(message, durationMs = 4200\)[\s\S]*?ui\.boardPassToastText\.textContent = String\(message\)[\s\S]*?ui\.boardPassToast\.hidden = false/,
   "AI state notices use the same centered board toast as pass feedback");
 assert.match(app, /Press and hold either black side margin to pass\./);
-assert.match(css, /body\.distraction-free #boardStage #board\{[^}]*touch-action:none;[^}]*user-select:none/,\n  "the orange board owns touch gestures in distraction-free mode so Android does not cancel the swipe for page navigation");
+assert.match(css, /body\.distraction-free #boardStage #board\{[^}]*touch-action:none;[^}]*user-select:none/,
+  "the orange board owns touch gestures in distraction-free mode so Android does not cancel the swipe for page navigation");
 assert.match(css, /body\.distraction-free #boardStage\{position:relative;display:grid;grid-template-columns:clamp\(18px,2vw,26px\) minmax\(0,1fr\) clamp\(18px,2vw,26px\)/,
   "distraction-free board stage reserves pass-control gutters outside its center column");
 assert.match(css, /body\.distraction-free \.hold-pass-handle\{display:block/);

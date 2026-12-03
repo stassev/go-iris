@@ -2802,8 +2802,8 @@ if (typeof ResizeObserver !== "undefined") {
 }
 
 function bindMobileDistractionExitGesture() {
-  // A single-finger press followed by a deliberate drag on the board reveals
-  // the exit control. The side gutters remain exclusively reserved for hold-to-pass.
+  // A single-finger swipe on the orange board reveals the exit control.
+  // The side gutters remain exclusively reserved for hold-to-pass.
   document.addEventListener("pointerdown", event => {
     if (event.pointerType !== "touch" || !distractionFree) return;
     if (!event.isPrimary) { mobileDistractionExitGesture.cancel(); return; }
@@ -2815,13 +2815,13 @@ function bindMobileDistractionExitGesture() {
     }
     mobileDistractionExitGesture.start({
       pointerId: event.pointerId, pointerType: event.pointerType, isPrimary: event.isPrimary,
-      clientX: event.clientX, clientY: event.clientY, timeStamp: event.timeStamp,
+      clientX: event.clientX, clientY: event.clientY,
     });
   }, { capture: true, passive: true });
   document.addEventListener("pointermove", event => {
     if (event.pointerType !== "touch" || !distractionFree) return;
     const revealed = mobileDistractionExitGesture.move({
-      pointerId: event.pointerId, clientX: event.clientX, clientY: event.clientY, timeStamp: event.timeStamp,
+      pointerId: event.pointerId, clientX: event.clientX, clientY: event.clientY,
     });
     if (revealed) ui.distractionExit.hidden = false;
   }, { capture: true, passive: true });
