@@ -2902,6 +2902,7 @@ function bindDistractionFreePinchZoom() {
         panX: distractionFreePanX,
         panY: distractionFreePanY,
       });
+      distractionSingleTouchPan.pointerId = event.pointerId;
       distractionSingleTouchPanMoved = false;
       mobileDistractionExitGesture.cancel();
     }
