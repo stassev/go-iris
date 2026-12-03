@@ -1,13 +1,16 @@
 // Copyright (C) 2026 Svetlin Tassev. SPDX-License-Identifier: GPL-3.0-or-later
 import assert from "node:assert/strict";
 import { createHash, webcrypto } from "node:crypto";
+import { gzipSync, gunzipSync } from "node:zlib";
 import { createSerializedDownloadQueue, downloadVerifiedModel } from "../model-download.mjs";
 
 globalThis.crypto ||= webcrypto;
 globalThis.location = new URL("http://127.0.0.1:8766/site-play/");
 globalThis.document = { baseURI: "http://127.0.0.1:8766/site-play/" };
 
-const payload = new Uint8Array([0x1f, 0x8b, 0x08, 0x00, 0xaa, 0xbb, 0xcc]);
+const plainPayload = Buffer.from("Tiny KataGo model fixture used by the download tests.\n");
+const payload = new Uint8Array(gzipSync(plainPayload));
+assert.deepEqual(gunzipSync(payload), plainPayload, "binary-gzip relay fixtures must contain a complete gzip member");
 const sha256 = createHash("sha256").update(payload).digest("hex");
 const meta = { label: "Tiny test model", bytes: payload.byteLength, sha256 };
 function memoryCache() {
