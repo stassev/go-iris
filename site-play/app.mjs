@@ -2883,16 +2883,17 @@ function bindDistractionFreePinchZoom() {
     distractionZoomPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (distractionZoomPointers.size === 2 && distractionFreeFitSize > 0) {
       const [first, second] = [...distractionZoomPointers.values()];
+      const startDistance = Math.hypot(second.x - first.x, second.y - first.y);
       const rect = ui.boardViewport.getBoundingClientRect();
       mobileDistractionExitGesture.cancel();
-      distractionPinchGesture = beginDistractionFreePinch({
+      distractionPinchGesture = startDistance >= 1 ? beginDistractionFreePinch({
         first, second,
         viewport: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
         fitSize: distractionFreeFitSize,
         zoom: distractionFreeZoom,
         panX: distractionFreePanX,
         panY: distractionFreePanY,
-      });
+      }) : null;
       // Even a two-finger tap must not become a stone-placement click.
       distractionPinchOccurred = true;
       event.preventDefault();
@@ -2908,6 +2909,10 @@ function bindDistractionFreePinchZoom() {
     distractionZoomPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (!distractionPinchGesture || distractionZoomPointers.size !== 2) return;
     const [first, second] = [...distractionZoomPointers.values()];
+    if (Math.hypot(second.x - first.x, second.y - first.y) < 1) {
+      event.preventDefault();
+      return;
+    }
     const rect = ui.boardViewport.getBoundingClientRect();
     const next = updateDistractionFreePinch(distractionPinchGesture, {
       first, second,
