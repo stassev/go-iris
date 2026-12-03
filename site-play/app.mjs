@@ -467,6 +467,15 @@ function syncHoldPassControls() {
     }
   }
 }
+function suppressHoldPassContextMenu(event) {
+  // Android Chrome can dispatch a long-press contextmenu from the document
+  // even when the hold control itself prevents the bubbling event.
+  if (!distractionFree || !event.target?.closest?.(".hold-pass-handle")) return;
+  event.preventDefault();
+  event.stopPropagation();
+}
+document.addEventListener("contextmenu", suppressHoldPassContextMenu, true);
+
 function bindHoldPassHandle(handle) {
   if (!handle) return { handle, cancel() {} };
   let frame = 0, pointerId = null, keyActive = false;
