@@ -1,0 +1,400 @@
+<!doctype html>
+<!-- Copyright (C) 2026 Svetlin Tassev. SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#18231d">
+  <meta name="description" content="Play and study Go with local Browser KataGo, Human SL, SGF review, and camera-based image recognition of physical 9×9, 13×13 and 19×19 Go boards.">
+  <title>GO IRIS — Go Offline Image Recognition &amp; Intelligence System</title>
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar" id="topbar">
+  <div>
+    <div class="eyebrow">PLAY · STUDY · RECOGNIZE</div>
+    <h1>GO IRIS — Go Offline Image Recognition &amp; Intelligence System</h1>
+    <p>Play and study Go with Browser KataGo or Human SL running locally in your browser. You can also scan, record and review games played on a physical board.</p>
+  </div>
+  <div class="top-actions">
+    <span id="engineBadge" class="badge">Engine not started</span>
+    <button id="distractionToggle" class="quiet-button" type="button" aria-pressed="false">Distraction-free</button>
+    <a class="tip-link" href="https://donate.stripe.com/eVa6pK4XQ5Qg6vmbII" target="_blank" rel="noopener noreferrer" aria-label="Leave a Tip for GO IRIS">Leave a Tip</a>
+  </div>
+</header>
+<main id="main">
+  <section id="physicalSessionPanel" class="panel physical-session-panel" hidden aria-labelledby="physicalSessionHeading">
+    <div class="physical-session-heading">
+      <div>
+        <span class="eyebrow">PHYSICAL BOARD SESSION</span>
+        <h2 id="physicalSessionHeading">Recording your physical game</h2>
+        <p id="physicalSessionStatus" role="status" aria-live="polite">Ready for the next physical move.</p>
+      </div>
+      <button id="endPhysical" type="button" class="danger physical-end-button">End session</button>
+    </div>
+    <div class="physical-session-actions" aria-label="Physical game actions">
+      <button id="physicalCapture" type="button" class="primary physical-capture-button" aria-label="Capture the board after the next physical move">Capture next move</button>
+      <button id="startListening" type="button" class="physical-voice-button">Enable microphone</button>
+      <button id="useBrowserSpeech" type="button" class="physical-voice-fallback-button" hidden>Use browser speech (may send audio online)</button>
+      <button id="physicalStartCamera" type="button" class="physical-camera-button">Enable camera</button>
+      <button id="physicalPass" type="button">Pass</button>
+      <button id="redrawCorners" type="button" title="Re-detect or adjust the physical board outline in the photo editor">Adjust board outline</button>
+      <button id="stopListening" type="button" hidden>Stop listening</button>
+    </div>
+    <div class="physical-session-guidance">
+      <span id="voiceStatus" class="voice-status" role="status" aria-live="polite">Microphone is off. Click Enable microphone to start. The browser chooses whether speech is processed locally or online; this page cannot force that choice. Online recognition may send audio to the browser provider. Chromium on Linux may select its on-device SODA engine; if it returns no transcript, download the Linux launcher below and run it from a terminal.</span>
+      <p class="voice-diagnostic-link"><a href="speech-diagnostic.html" target="_blank" rel="noopener">Test browser speech recognition separately</a></p>
+      <p class="voice-diagnostic-link">Chromium/Linux workaround: <a href="../tools/launch_chromium_speech.sh" download>Download the speech launcher</a>. A website cannot change Chromium feature flags. After downloading, run it from a terminal; for a hosted site pass that site's URL, for example <code>bash ~/Downloads/launch_chromium_speech.sh https://your-host.example/</code>. It uses a separate persistent Chromium profile, so saved site data and permissions are separate from your normal profile. This launcher disables local SODA and uses online recognition, sending speech audio to Google.</p>
+      <p class="physical-howto">After a stone is played on the real board, click <strong>Capture next move</strong> or say <strong>Next</strong>. A clear single move is added to the game automatically. Uncertain photos open correction tools below. Use <strong>Pass</strong> to record a pass.</p>
+    </div>
+    <details id="physicalToolsDetails" class="physical-tools-details">
+      <summary>Camera setup, photo correction and advanced tools</summary>
+      <div class="physical-editor-action"><button id="physicalOpenEditor" type="button">Open full photo editor…</button></div>
+      <div id="physicalControls" class="physical-controls" hidden>
+        <div class="workflow-actions">
+          <button id="validatePhysical" type="button" disabled>Validate corrected position</button>
+        </div>
+        <p class="note">Use these controls only when the detected board needs correction. You can click intersections in the rectified preview below to cycle empty → black → white before validating.</p>
+      </div>
+      <details id="physicalReviewDetails" class="physical-review-details">
+        <summary>Review last photo and rectified board</summary>
+        <p id="physicalReviewStatus" class="note">The latest physical-board photograph and rectified position will appear here after capture.</p>
+        <div class="physical-review-grid">
+          <figure><img id="physicalReviewPhoto" alt="Latest photograph of the physical Go board"><figcaption>Original photograph</figcaption></figure>
+          <figure><canvas id="physicalReviewCanvas" width="512" height="512" tabindex="0" role="button" aria-label="Rectified board preview. Click an intersection to correct its stone state."></canvas><figcaption>Rectified board · click an intersection to correct</figcaption></figure>
+        </div>
+      </details>
+    </details>
+  </section>
+
+  <section class="toolbar panel">
+    <div class="control"><label for="boardSize">Board</label><select id="boardSize"><option>9</option><option>13</option><option value="19" selected>19</option></select></div>
+    <div class="control"><label for="rules">Rules</label><select id="rules"><option value="japanese" selected>Japanese · territory</option><option value="chinese">Chinese · area</option><option value="aga-territory">AGA · territory</option><option value="aga-area">AGA · area</option></select></div>
+    <div class="control"><label for="komi">Komi</label><input id="komi" type="number" step="0.5" value="6.5"></div>
+    <div class="control"><label for="handicap">Handicap</label><select id="handicap"><option value="0">Even game</option><option value="2">2 stones</option><option value="3">3 stones</option><option value="4">4 stones</option><option value="5">5 stones</option><option value="6">6 stones</option><option value="7">7 stones</option><option value="8">8 stones</option><option value="9">9 stones</option></select></div>
+    <div class="control"><label for="firstToMove">First to play</label><select id="firstToMove"><option value="B" selected>Black</option><option value="W">White</option></select></div>
+    <div class="control"><label for="timeControl">Time control</label><select id="timeControl">
+      <option value="off" selected>Untimed</option>
+      <option value="aga60">Fischer · 60m + 20s</option>
+      <option value="aga20">Fischer · 20m + 15s</option>
+      <option value="fischer10">Fischer · 10m + 20s</option>
+      <option value="fischer30">Fischer · 30m + 10s</option>
+      <option value="byo">Japanese byo-yomi · 30m + 3×20s</option>
+      <option value="canadian">Canadian · 30m + 20/5m</option>
+      <option value="sudden">Sudden death · 45m</option>
+      <option value="custom">Custom…</option>
+    </select></div>
+    <button id="newGame" class="primary">New game</button>
+  </section>
+
+  <section class="workflow-toolbar panel" aria-label="Play mode and physical-board workflows">
+    <div class="workflow-toolbar-heading"><strong>Play mode</strong><span class="info-help"><button class="info-icon" type="button" aria-label="About play modes" aria-describedby="playModesInfo">i</button><span class="info-tooltip" id="playModesInfo" role="tooltip">Choose where the game is played. Computer is the normal on-screen game and is selected by default. Record physical game recognizes both players' moves on a real board. Play on physical board lets you play one color on a real board against the selected KataGo or Human SL opponent. All modes share the same SGF game tree.</span></span></div>
+    <div class="workflow-mode-group">
+      <div class="mode-choice"><button id="computerMode" type="button" class="primary" aria-pressed="true" aria-describedby="computerModeInfo">On computer <span class="mode-info-indicator" aria-hidden="true">i</span><span class="info-tooltip" id="computerModeInfo" role="tooltip">Play on the digital board. Assign either color to Human, KataGo or Human SL in Players. This is the standard on-screen game mode.</span></button></div>
+      <div class="mode-choice"><button id="recordPhysical" type="button" aria-pressed="false" aria-describedby="recordModeInfo">Record physical game <span class="mode-info-indicator" aria-hidden="true">i</span><span class="info-tooltip" id="recordModeInfo" role="tooltip">Both people play on a real board. The camera recognizes and validates each move, then records it in the shared SGF tree. Voice command Next or the Capture button takes each snapshot.</span></button></div>
+      <div class="mode-choice"><button id="playPhysical" type="button" aria-pressed="false" aria-describedby="physicalModeInfo">Play on physical board <span class="mode-info-indicator" aria-hidden="true">i</span><span class="info-tooltip" id="physicalModeInfo" role="tooltip">You play one color on a real board; the opposite color is controlled by the selected KataGo or Human SL player. The camera verifies your moves, and the engine's response is spoken for you to place on the board.</span></button></div>
+      <button id="importPhoto" type="button" class="import-image-button" title="Load a photograph of a Go board, detect the grid and stones, then review the position before adding it to the game.">Import image</button>
+    </div>
+  </section>
+
+  <section id="customTimePanel" class="panel custom-time-panel" hidden aria-label="Custom time control settings">
+    <div class="custom-time-heading"><strong>Custom time control</strong><span class="info-help"><button class="info-icon" type="button" aria-label="About custom time controls" aria-describedby="customClockInfo">i</button><span class="info-tooltip" id="customClockInfo" role="tooltip">Configure the complete clock for both players. Main time is in minutes. Fischer adds seconds after each move; byo-yomi has a main period plus a number of repeating overtime periods; Canadian overtime has a time allowance for a specified number of moves.</span></span></div>
+    <div class="custom-time-grid">
+      <label>Clock system<select id="customClockMode"><option value="fischer">Fischer increment</option><option value="sudden">Sudden death</option><option value="byoyomi">Japanese byo-yomi</option><option value="canadian">Canadian overtime</option></select></label>
+      <label>Main time (minutes)<input id="customMainMinutes" type="number" min="1" max="1440" step="1" value="30"></label>
+      <label id="customIncrementWrap">Increment per move (seconds)<input id="customIncrementSeconds" type="number" min="0" max="3600" step="1" value="10"></label>
+      <label id="customPeriodWrap" hidden>Overtime period (seconds)<input id="customPeriodSeconds" type="number" min="1" max="3600" step="1" value="30"></label>
+      <label id="customPeriodsWrap" hidden>Number of periods<input id="customPeriods" type="number" min="1" max="20" step="1" value="5"></label>
+      <label id="customCanadianTimeWrap" hidden>Canadian overtime (minutes)<input id="customCanadianMinutes" type="number" min="1" max="120" step="1" value="5"></label>
+      <label id="customCanadianStonesWrap" hidden>Moves per overtime block<input id="customCanadianStones" type="number" min="1" max="100" step="1" value="25"></label>
+    </div>
+  </section>
+
+  <section id="photoWorkflowPanel" class="panel photo-workflow" hidden aria-labelledby="photoWorkflowHeading">
+    <div class="photo-workflow-heading">
+      <div><span class="eyebrow">19.34.3 PHOTO RECOGNITION</span><h2 id="photoWorkflowHeading">Import a physical Go position</h2><p id="photoWorkflowDescription">Use the existing site-browser recognition pipeline. Review and correct the board before importing it into the main game.</p></div>
+      <button id="closePhotoWorkflow" type="button">Back to game</button>
+    </div>
+    <div class="photo-workflow-controls">
+      <label>Next to play
+        <select id="photoFirstToMove"><option value="B" selected>Black</option><option value="W">White</option></select>
+      </label>
+      <label id="physicalColorWrap" hidden>You play
+        <select id="physicalColor"><option value="B" selected>Black</option><option value="W">White</option></select>
+      </label>
+      <label id="photoOpponentWrap" hidden>Opponent
+        <select id="photoOpponent"><option value="ai" selected>AI</option><option value="human">Human</option></select>
+      </label>
+      <label id="photoAiStartWrap" hidden>AI starts
+        <select id="photoAiStart"><option value="auto" selected>Automatically</option><option value="paused">Paused</option></select>
+      </label>
+      <button id="photoDone" type="button" class="primary">Done · use corrected position</button>
+    </div>
+    <p id="photoWorkflowStatus" class="photo-workflow-status" role="status" aria-live="polite">After the board is detected, click Done. Next to play defaults to Black; change it to White when appropriate.</p>
+  </section>
+
+  <section id="physicalHistoryDialog" class="physical-history-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="physicalHistoryHeading">
+    <div class="physical-history-card">
+      <h2 id="physicalHistoryHeading">Enter the history before this position?</h2>
+      <p id="physicalHistoryIntro">The photograph shows the current board, not the moves that led to it. Do you want to enter the earlier captures, passes and handicap before continuing?</p>
+      <div id="physicalHistoryPromptActions" class="history-dialog-actions">
+        <button id="physicalHistoryYes" type="button" class="primary">Yes · enter history</button>
+        <button id="physicalHistoryNo" type="button">No · use defaults</button>
+        <button id="physicalHistoryCancel" type="button">Cancel</button>
+      </div>
+      <div id="physicalHistoryForm" hidden>
+        <p class="physical-history-equation">The move ledger must satisfy:<br><strong>(Black stones − handicap + Black stones captured by White + Black passes) − (White stones + White stones captured by Black + White passes) = turn balance.</strong><br>Turn balance is +1 when Black started and White is next, −1 when White started and Black is next, and 0 in the other two cases. Passes count as turns but do not add stones to the board.</p>
+        <p id="physicalHistoryStoneCounts" class="physical-history-counts">Detected stones: —</p>
+        <p class="physical-history-equation">Select only the values you know and want to enter manually. Unselected fields are calculated or use the stated defaults. The next player comes from the Next to play choice above. Passes default to zero; the missing capture total is calculated. Ruleset and komi affect scoring, not turn balance. The consistency check runs only after you press Apply.</p>
+        <div class="physical-history-grid">
+          <label><span><input type="checkbox" data-physical-history-manual="firstPlayer"> First player · enter manually</span><select id="physicalHistoryFirstPlayer" disabled><option value="B">Black</option><option value="W">White</option></select></label>
+          <label><span><input type="checkbox" data-physical-history-manual="nextPlayer"> Next player to move · enter manually</span><select id="physicalHistoryNextPlayer" disabled><option value="B">Black</option><option value="W">White</option></select></label>
+          <label><span><input type="checkbox" data-physical-history-manual="handicap"> Black handicap stones · enter manually</span><input id="physicalHistoryHandicap" type="number" min="0" max="9" step="1" placeholder="Auto: 0" disabled></label>
+          <label><span><input type="checkbox" data-physical-history-manual="blackPrisoners"> White stones captured by Black · enter manually</span><input id="physicalHistoryBlackPrisoners" type="number" min="0" step="1" placeholder="Auto-calculated" disabled></label>
+          <label><span><input type="checkbox" data-physical-history-manual="whitePrisoners"> Black stones captured by White · enter manually</span><input id="physicalHistoryWhitePrisoners" type="number" min="0" step="1" placeholder="Auto-calculated" disabled></label>
+          <label><span><input type="checkbox" data-physical-history-manual="blackPasses"> Black passes before this position · enter manually</span><input id="physicalHistoryBlackPasses" type="number" min="0" step="1" placeholder="Default: 0" disabled></label>
+          <label><span><input type="checkbox" data-physical-history-manual="whitePasses"> White passes before this position · enter manually</span><input id="physicalHistoryWhitePasses" type="number" min="0" step="1" placeholder="Default: 0" disabled></label>
+          <label><span><input type="checkbox" data-physical-history-manual="rules"> Scoring ruleset · enter manually</span><select id="physicalHistoryRules" disabled><option value="japanese">Japanese · territory</option><option value="chinese">Chinese · area</option><option value="aga-territory">AGA · territory</option><option value="aga-area">AGA · area</option></select></label>
+          <label><span><input type="checkbox" data-physical-history-manual="komi"> Komi · enter manually</span><input id="physicalHistoryKomi" type="number" min="-100" max="100" step="0.5" placeholder="Default for ruleset" disabled></label>
+        </div>
+        <p id="physicalHistoryError" class="physical-history-error" role="alert" hidden></p>
+        <div class="history-dialog-actions">
+          <button id="physicalHistoryApply" type="button" class="primary">Apply history and continue</button>
+          <button id="physicalHistoryCancelForm" type="button">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Keep the recognizer iframe mounted in this one permanent DOM location.
+       Moving an iframe between parents reloads it in Chromium and can reset
+       camera permission, stream, calibration and the latest photograph. -->
+  <div id="photoEngineHost" class="photo-engine-host" aria-label="Full photo-recognition editor">
+    <iframe id="photoFrame" title="Go board photo recognition" src="../site-browser/index.html?physical=1&amp;integrated=1" loading="eager" allow="camera; microphone"></iframe>
+  </div>
+
+  <div class="layout">
+    <section class="board-panel panel" id="boardPanel">
+      <div class="board-top">
+        <div><span class="eyebrow">CURRENT POSITION</span><h2 id="positionTitle">19 × 19 · Black to play</h2></div>
+        <span id="moveCounter" class="muted">Move 0</span>
+      </div>
+      <div class="clocks" aria-live="off">
+        <div class="clock" id="blackClock"><span class="clock-color">● Black</span><strong id="blackTime">--:--</strong><small id="blackClockDetail">Untimed</small></div>
+        <div class="clock clock-white" id="whiteClock"><span class="clock-color">○ White</span><strong id="whiteTime">--:--</strong><small id="whiteClockDetail">Untimed</small></div>
+        <button id="clockPause" type="button" disabled>Pause clock</button>
+      </div>
+      <div id="boardStage" class="board-stage">
+        <button id="holdPassLeft" class="hold-pass-handle hold-pass-left" type="button" disabled aria-label="Hold to pass"></button>
+        <div id="boardViewport" class="board-viewport">
+          <canvas id="board" width="900" height="900" aria-label="Go board; click an empty intersection to play"></canvas>
+        </div>
+        <button id="holdPassRight" class="hold-pass-handle hold-pass-right" type="button" disabled aria-label="Hold to pass"></button>
+        <div id="boardPassToast" class="board-pass-toast" role="status" aria-live="polite" hidden><span id="boardPassToastText"></span></div>
+      </div>
+      <div class="captures" id="captures">Captured · White stones: 0 · Black stones: 0</div>
+      <div class="board-actions">
+        <button id="undo">↶ Undo</button><button id="redo">Redo ↷</button><button id="pass">Pass</button>
+        <button id="engineMove" title="Ask the assigned AI player to make one move now. This does not turn on automatic AI play.">AI move now</button>
+        <button id="stop" class="danger" disabled title="Stop the AI search currently in progress. No move will be added if the search is stopped before it finishes.">Stop</button>
+      </div>
+      <div class="board-actions secondary-actions">
+        <button id="downloadSgf">Export SGF</button>
+        <label class="file-button">Import SGF<input id="importSgf" type="file" accept=".sgf,.txt,text/plain"></label>
+        <button id="copySgf">Copy SGF</button><button id="score" title="Estimate territory and compare Chinese, Japanese, AGA territory and AGA area scores for the current position.">Estimate score</button>
+        <button id="editBoard" type="button" aria-pressed="false" aria-expanded="false" title="Edit the current board position by changing, adding or removing stones, then choose who plays next. Replacing the setup discards the earlier move sequence from this game tree."><span id="editBoardIcon" aria-hidden="true">✎</span> Edit board</button>
+        <button id="rotateBoard" type="button" title="Change the board viewpoint; cycles through all eight rotations and reflections.">Rotate / flip</button>
+        <div class="stone-realism-controls" role="group" aria-label="Board realism settings">
+          <button id="toggleCoordinates" type="button" aria-pressed="false" title="Show or hide Go coordinates. Columns use A–T with I skipped; rows are numbered from the top of the board.">Coordinates</button>
+          <button id="toggleStoneSounds" type="button" aria-pressed="false" title="Turn on the CC0 Go-stone placement click sound.">Sound · Off</button>
+          <button id="toggleStoneOffsets" type="button" aria-pressed="false" title="Add realistic stone offsets with a collision-safe layout.">Realistic offsets · Off</button>
+        </div>
+      </div>
+      <div class="board-actions edit-actions">
+        <div id="editTools" class="edit-toolset" hidden aria-label="Board editing tools">
+          <label class="edit-next-control" for="editNextPlayer">Next to play
+            <select id="editNextPlayer"><option value="B">Black</option><option value="W">White</option></select>
+          </label>
+          <button id="editCycle" type="button" aria-pressed="true">Cycle · empty / black / white</button>
+          <button id="addWhite" type="button" aria-pressed="false">＋ Add white</button>
+          <button id="addBlack" type="button" aria-pressed="false">＋ Add black</button>
+          <button id="deleteStone" type="button" aria-pressed="false">× Delete stones</button>
+        </div>
+      </div>
+      <p id="status" class="status">Set game options and press New game. Click an intersection to play.</p>
+      <section id="endgamePrompt" class="endgame-prompt" hidden aria-labelledby="endgameHeading" aria-live="polite">
+        <div><h2 id="endgameHeading">Two consecutive passes</h2><p id="endgamePromptNote">The game may be ready for scoring. This estimate is provisional; you can resume play if either player disputes the position.</p></div>
+        <div class="endgame-actions"><button id="endgameScore" type="button" class="primary">Estimate all four scores</button><button id="endgameContinue" type="button">Continue playing</button></div>
+      </section>
+      <section id="scorePanel" class="score-popover" hidden aria-labelledby="scoreHeading">
+        <div class="score-popover-heading"><div class="heading-with-info"><h2 id="scoreHeading">Scoring estimate · all four rulesets · provisional</h2><span class="info-help"><button class="info-icon" type="button" aria-label="About the scoring estimate" aria-describedby="scoreInfoText">i</button><span class="info-tooltip" id="scoreInfoText" role="tooltip">KataGo’s ownership estimate is used to compare four scoring methods: Chinese area, Japanese territory, AGA territory and AGA area. Area scoring counts living stones plus surrounded points; territory scoring counts surrounded points plus prisoners. Under AGA rules every pass gives the opponent a pass stone; AGA territory counts these pass stones, while AGA area tracks but does not add them to the area total. For AGA area scoring, pass stones are tracked but not added to the area total. Counts follow the selected line of play. A photographed starting position does not include earlier captures or passes unless you enter them under History. After two passes, groups that are still disputed need human review; this tool is an estimate, not a formal life-and-death or seki ruling. Japanese encore and AGA pass/dispute procedures may still require further play or agreement. Under AGA Rule 10, if players resume after an earlier two-pass offer, a second consecutive pair of passes (four consecutive passes in total) ends the game; all stones still on the board are deemed alive.</span></span></div><div class="score-heading-actions"><button id="editHistory" type="button" class="score-history-edit" title="Enter captures, passes, handicap and komi that occurred before an imported starting position.">History…</button><button id="closeScore" type="button" class="score-close" aria-label="Close scoring estimate">×</button></div></div>
+        <div id="scoreSummary" class="analysis-summary">Not calculated.</div>
+      </section>
+      <section id="scoringHistoryDialog" class="scoring-history-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="scoringHistoryHeading">
+        <h2 id="scoringHistoryHeading">Known history before this position</h2>
+        <p id="scoringHistoryExplanation">The starting board contains stones but does not include the earlier moves. Enter counts that you know from before this setup position. Leave a field blank when unknown; affected scores will show N/A rather than silently assuming zero.</p>
+        <div class="history-default-actions">
+          <span>Starting-position assumptions</span>
+          <div><button id="historyDefault" type="button">Default</button><button id="historyReset" type="button">Reset · all unknown</button></div>
+        </div>
+        <div class="scoring-history-grid">
+          <label>White stones already captured by Black<span class="history-input-row"><input id="historyBlackPrisoners" data-history-field="blackPrisonersBeforeRoot" type="number" min="0" step="1" placeholder="Unknown"><button class="history-clear-field" type="button" data-history-clear="historyBlackPrisoners" aria-label="Clear White stones captured by Black">×</button></span></label>
+          <label>Black stones already captured by White<span class="history-input-row"><input id="historyWhitePrisoners" data-history-field="whitePrisonersBeforeRoot" type="number" min="0" step="1" placeholder="Unknown"><button class="history-clear-field" type="button" data-history-clear="historyWhitePrisoners" aria-label="Clear Black stones captured by White">×</button></span></label>
+          <label>Black passes before this position<span class="history-input-row"><input id="historyBlackPasses" data-history-field="blackPassesBeforeRoot" type="number" min="0" step="1" placeholder="Unknown"><button class="history-clear-field" type="button" data-history-clear="historyBlackPasses" aria-label="Clear Black passes">×</button></span></label>
+          <label>White passes before this position<span class="history-input-row"><input id="historyWhitePasses" data-history-field="whitePassesBeforeRoot" type="number" min="0" step="1" placeholder="Unknown"><button class="history-clear-field" type="button" data-history-clear="historyWhitePasses" aria-label="Clear White passes">×</button></span></label>
+          <label>Black handicap stones at game start<span class="history-input-row"><input id="historyHandicap" data-history-field="handicap" type="number" min="0" max="9" step="1" placeholder="Unknown"><button class="history-clear-field" type="button" data-history-clear="historyHandicap" aria-label="Clear handicap">×</button></span></label>
+          <label>Komi<span class="history-input-row"><input id="historyKomi" data-history-field="komi" type="number" min="-100" max="100" step="0.5" placeholder="Unknown"><button class="history-clear-field" type="button" data-history-clear="historyKomi" aria-label="Clear komi">×</button></span></label>
+        </div>
+        <div class="history-dialog-actions"><button id="historyApply" type="button" class="primary">Use these values</button><button id="historySkip" type="button">Estimate with unknown values</button><button id="historyCancel" type="button">Cancel</button></div>
+      </section>
+    </section>
+
+    <section id="physicalReviewWorkspace" class="physical-review-workspace" hidden aria-label="Compare the previous and newly recognized physical board">
+      <figure class="physical-evidence-pane">
+        <div class="physical-review-pane-heading"><strong>Rectified photo · detector overlay</strong><span>Blue: Black · Red: White · Orange/Pink: uncertain</span></div>
+        <img id="physicalEvidenceImage" alt="Rectified physical board with detected black and white stones and confidence markers">
+        <figcaption>Recognition evidence. These markers show what the photo network detected.</figcaption>
+      </figure>
+      <section class="physical-compare-pane" aria-labelledby="physicalCompareHeading">
+        <div class="physical-review-pane-heading"><strong id="physicalCompareHeading">Position comparison</strong><span>Changed points are circled in red.</span></div>
+        <div class="physical-compare-controls" aria-label="Switch between previous and new positions">
+          <button id="physicalComparePrevious" type="button">← Previous</button>
+          <button id="physicalCompareNext" type="button" class="primary">New position →</button>
+          <button id="physicalCompareBlink" type="button">Blink comparison</button>
+        </div>
+        <div id="physicalDetectorChoices" class="physical-detector-choices" hidden aria-label="Choose which stone detector result to correct">
+          <strong>Two detection results are available</strong>
+          <span id="physicalDetectorSummary">The original colour detector was run automatically because the neural result did not match the expected move.</span>
+          <div class="physical-detector-buttons">
+            <button id="physicalDetectorNeural" type="button">Neural detector</button>
+            <button id="physicalDetectorOriginal" type="button">Original Go Board Fellow</button>
+          </div>
+          <small>Scores count disagreements with the nearest legal one-move position, using the same SGF reference and captured-stone allowances. Lower is closer. Neither result changes the SGF until you accept it.</small>
+        </div>
+        <canvas id="physicalCompareCanvas" width="512" height="512" tabindex="0" aria-label="Previous/new physical Go board comparison. Use left and right arrow keys to switch; click an intersection in the new position to correct it."></canvas>
+        <p id="physicalCompareStatus" class="physical-compare-status" role="status" aria-live="polite">Review the detected position against the previous physical board.</p>
+        <div class="physical-compare-actions">
+          <button id="physicalAcceptMove" type="button" class="primary" hidden>Accept detected move</button>
+          <button id="physicalResetDetected" type="button">Reset detected board to previous position</button>
+          <button id="physicalDiscardMove" type="button">Discard photo · capture again</button>
+        </div>
+        <p class="physical-edit-help">When viewing the new position, click a changed intersection to cycle empty → Black → White. The app rechecks legal one-move consistency after every edit. You can also focus the board and use ← / → to switch positions.</p>
+      </section>
+    </section>
+
+    <aside class="side-panel" id="sidePanel">
+      <section class="panel" id="playersPanel">
+        <div class="section-heading"><h2>Players</h2><span class="info-help"><button class="info-icon" type="button" aria-label="About player assignment" aria-describedby="playersInfoText">i</button><span class="info-tooltip" id="playersInfoText" role="tooltip">New games start with AI paused. Start AI enables automatic moves; Pause AI can interrupt a search in progress. Resume AI continues from the current position using the selected players and their current networks. AI move now makes one move without enabling automatic play.</span></span></div>
+        <div class="control"><label for="blackPlayer">Black</label><select id="blackPlayer"><option value="human" selected>Human</option><option value="katago-b6c96">KataGo · B6/C96</option><option value="katago-b10c128" disabled>KataGo · B10/C128</option><option value="katago-tf3b11c768" disabled>KataGo · TF3 B11/C768 · current strongest</option><option value="katago-b18c384nbt" disabled>KataGo · B18/C384 NBT</option><option value="katago-b20c256" disabled>KataGo · B20/C256</option><option value="katago-b28c512nbt" disabled>KataGo · B28/C512 NBT</option><option value="katago-b40c768nbt" disabled>KataGo · B40/C768 NBT</option><option value="humanSL" disabled>Human SL · B18/C384</option></select></div>
+        <div class="control"><label for="whitePlayer">White</label><select id="whitePlayer"><option value="human">Human</option><option value="katago-b6c96" selected>KataGo · B6/C96</option><option value="katago-b10c128" disabled>KataGo · B10/C128</option><option value="katago-tf3b11c768" disabled>KataGo · TF3 B11/C768 · current strongest</option><option value="katago-b18c384nbt" disabled>KataGo · B18/C384 NBT</option><option value="katago-b20c256" disabled>KataGo · B20/C256</option><option value="katago-b28c512nbt" disabled>KataGo · B28/C512 NBT</option><option value="katago-b40c768nbt" disabled>KataGo · B40/C768 NBT</option><option value="humanSL" disabled>Human SL · B18/C384</option></select></div>
+        <div class="control"><label for="blackName">Black name</label><input id="blackName" value="Black"></div>
+        <div class="control"><label for="whiteName">White name</label><input id="whiteName" value="White"></div>
+        <button id="autoPlay" class="wide">Pause AI</button>
+      </section>
+
+      <section class="panel" id="engineSettingsPanel">
+        <div class="engine-settings-heading">
+          <h2>Engine settings</h2>
+          <div id="engineSettingsPlayerTabs" class="engine-settings-player-tabs" role="tablist" aria-label="Choose which AI player's engine settings to edit" hidden>
+            <button id="engineSettingsBlack" class="engine-settings-player-tab" type="button" role="tab" aria-selected="false" title="Edit Black's selected engine settings">Black</button>
+            <button id="engineSettingsWhite" class="engine-settings-player-tab" type="button" role="tab" aria-selected="false" title="Edit White's selected engine settings">White</button>
+          </div>
+        </div>
+        <p id="settingsProfileLabel" class="profile-label">White · KataGo B6/C96 settings</p>
+        <div class="control" id="strengthControl"><label for="strength">Move-selection preset</label><select id="strength"><option value="beginner">Beginner · more variety</option><option value="casual" selected>Casual</option><option value="club">Club</option><option value="strong">Strong</option><option value="maximum">Maximum · least variety</option></select></div>
+        <p class="note engine-settings-note">This preset changes move-selection variety, not search effort. A search stops at whichever limit is reached first: maximum visits or time. Eight threads is the browser worker limit; reduce it if your device becomes sluggish.</p>
+        <div class="control"><label id="visitsLabel" for="visits">Visits (maximum)</label><input id="visits" type="number" min="1" max="100000" value="500"></div>
+        <div class="control"><label id="timeLabel" for="timeMs">Search time (ms)</label><input id="timeMs" type="number" min="1000" max="300000" step="1000" value="12000"></div>
+        <div class="control"><label id="threadsLabel" for="threads">Search threads</label><select id="threads"><option>1</option><option>2</option><option>4</option><option selected>8</option></select></div>
+        <div class="control"><label for="engineBackend">Compute backend</label><select id="engineBackend"><option value="cpu" selected>Eigen CPU · safe default</option><option value="webgpu">WebGPU · experimental, CPU retry</option></select></div>
+        <div class="control human-setting"><label for="humanRank">Human SL rank profile</label><select id="humanRank"></select></div>
+        <div class="control human-setting"><label for="humanEra">Human SL era</label><select id="humanEra"><option value="modern">Modern</option><option value="preaz">Pre-AlphaZero</option></select></div>
+      </section>
+
+      <section class="panel" id="networksPanel">
+        <div class="section-heading"><h2>Networks</h2><span class="info-help"><button class="info-icon" type="button" aria-label="About model downloads" aria-describedby="networksInfoText">i</button><span class="info-tooltip" id="networksInfoText" role="tooltip">Download or import a compatible KataGo network, then assign it under Players or select it for Analysis. Downloads and imports are verified before use. Large B40 networks can require substantial memory. See TF3-NETWORK-LICENSE.txt and ZHIZI-NETWORK-LICENSE.txt for optional network licenses.</span></span></div>
+        <div class="network-import-actions"><button id="importNetworkButton" type="button" class="model-download-button">Import network…</button><input id="networkImportFile" type="file" accept=".bin.gz,.txt.gz,application/gzip" hidden></div>
+        <div class="model-row" data-model-id="b6c96"><div><strong>KataGo · B6/C96 <span class="model-size">4.7MB</span></strong></div><div class="model-actions"><button id="downloadB6" class="model-download-button" title="Default network; installs automatically on first use">Download</button><button class="model-download-button model-cancel-button" data-cancel-model="b6c96" hidden>Cancel</button><button class="model-download-button model-save-button" data-save-model="b6c96" hidden>Save</button></div></div>
+        <div class="model-row" data-model-id="b10c128"><div><strong>KataGo · B10/C128 <span class="model-size">13.8MB</span></strong></div><div class="model-actions"><button id="downloadB10" class="model-download-button" title="Optional network; download before assigning it in Players">Download</button><button class="model-download-button model-cancel-button" data-cancel-model="b10c128" hidden>Cancel</button><button class="model-download-button model-save-button" data-save-model="b10c128" hidden>Save</button></div></div>
+        <div class="model-row" data-model-id="b18c384nbt"><div><strong>KataGo · B18/C384 NBT <span class="model-size">≈125MB</span></strong></div><div class="model-actions"><button id="downloadB18" class="model-download-button">Download</button><button class="model-download-button model-cancel-button" data-cancel-model="b18c384nbt" hidden>Cancel</button><button class="model-download-button model-save-button" data-save-model="b18c384nbt" hidden>Save</button></div></div>
+        <div class="model-row" data-model-id="b20c256"><div><strong>KataGo · B20/C256 <span class="model-size">≈110MB</span></strong></div><div class="model-actions"><button id="downloadB20" class="model-download-button">Download</button><button class="model-download-button model-cancel-button" data-cancel-model="b20c256" hidden>Cancel</button><button class="model-download-button model-save-button" data-save-model="b20c256" hidden>Save</button></div></div>
+        <div class="model-row" data-model-id="b28c512nbt"><div><strong>KataGo · B28/C512 NBT <span class="model-size">≈310MB</span></strong></div><div class="model-actions"><button id="downloadB28" class="model-download-button">Download</button><button class="model-download-button model-cancel-button" data-cancel-model="b28c512nbt" hidden>Cancel</button><button class="model-download-button model-save-button" data-save-model="b28c512nbt" hidden>Save</button></div></div>
+        <div class="model-row" data-model-id="b40c768nbt"><div><strong>KataGo · B40/C768 NBT <span class="model-size">≈800MB</span></strong></div><div class="model-actions"><button id="downloadB40" class="model-download-button">Download</button><button class="model-download-button model-cancel-button" data-cancel-model="b40c768nbt" hidden>Cancel</button><button class="model-download-button model-save-button" data-save-model="b40c768nbt" hidden>Save</button></div></div>
+        <p id="standardModelState" class="sr-only" aria-live="polite">B6/C96 installs on first use. Other networks are optional.</p>
+        <div class="model-row" data-model-id="tf3b11c768"><div><strong>KataGo · TF3 B11/C768 <span class="model-size">≈250MB</span></strong></div><div class="model-actions"><button id="downloadTF3" class="model-download-button">Download</button><button class="model-download-button model-cancel-button" data-cancel-model="tf3b11c768" hidden>Cancel</button><button class="model-download-button model-save-button" data-save-model="tf3b11c768" hidden>Save</button></div></div>
+        <p id="tf3ModelState" class="sr-only" aria-live="polite">Not downloaded.</p>
+        <div class="model-row human-model-row" data-model-id="humanSL"><div><strong>Human SL · B18/C384 <span class="model-size">99.1MB</span></strong></div><div class="model-actions"><button id="downloadHuman" class="model-download-button">Download</button><button class="model-download-button model-cancel-button" data-cancel-model="humanSL" hidden>Cancel</button><button class="model-download-button model-save-button" data-save-model="humanSL" hidden>Save</button></div></div>
+        <div id="importedNetworksList" aria-live="polite"></div>
+        <p id="humanModelState" class="sr-only" aria-live="polite">Not downloaded. Human SL is unavailable until you install this optional model.</p>
+        <div id="modelDownloadProgress" class="model-download-progress" hidden role="status" aria-live="polite">
+          <div class="model-download-progress-heading"><strong id="modelDownloadProgressText">Downloading model…</strong></div>
+          <progress id="modelDownloadProgressBar" max="1" value="0" aria-label="Model download progress"></progress>
+        </div>
+
+      </section>
+
+      <section class="panel" id="analysisPanel">
+        <div class="section-heading"><h2>Analysis</h2><span class="info-help"><button class="info-icon" type="button" aria-label="About board analysis markers" aria-describedby="analysisInfoText">i</button><span id="analysisInfoText" class="info-tooltip" role="tooltip">KataGo can show up to eight suggested next moves. The number beside a marker is the search visit count; more visits mean KataGo spent more search effort on that move, not that it is certain to be best. When score estimates are available, colors compare each move with KataGo’s highest-scoring candidate: green means an estimated loss of up to 0.5 points, yellow-green up to 1.5, yellow up to 3, orange up to 6, red up to 10, and purple more than 10 points. The percentage is the estimated win chance for the player whose turn it is. If score data is unavailable, a neutral marker shows the win-rate difference in percentage points instead of inventing a point loss. Human SL markers show policy probabilities, not KataGo score estimates.</span></span></div>
+        <div class="analysis-actions" role="group" aria-label="KataGo analysis actions">
+          <button id="analyzeLast" type="button" title="Evaluate the position after the selected move (normally the latest move) with KataGo on the whole board. This does not play a move.">Analyze last move</button>
+          <button id="analyze" type="button" title="Evaluate the starting position and every move in every saved variation with the selected KataGo network.">Analyze all moves</button>
+          <button id="analysisStop" class="analysis-stop-button" type="button" aria-label="Stop analysis" title="Stop analysis" disabled><span aria-hidden="true"></span></button>
+        </div>
+        <div class="analysis-area-actions" role="group" aria-label="Area analysis controls">
+          <button id="selectArea" type="button" aria-pressed="false" title="Turn on area selection, then drag on the board to draw a red rectangle. The border sits halfway between intersections. Drag an edge or corner to resize it; start away from the border to draw a new area. Analyze area limits KataGo’s first suggested move to empty points inside the rectangle; later replies may leave it.">Select area</button>
+          <button id="analyzeArea" type="button" title="Analyze the current position with KataGo, but limit its first suggested move to empty intersections inside the selected red rectangle. Replies may play anywhere; this is an area-of-interest search, not a separate smaller-board analysis.">Analyze area</button>
+        </div>
+        <p id="areaSelectionHelp" class="note area-selection-help" hidden>Drag on the board to draw a red rectangle. Its border falls halfway between intersections, so the selected stones and empty points are clear. Drag an edge or corner to resize; start a drag away from the border to replace it. Analyze area restricts KataGo’s first candidate move to empty intersections inside the rectangle; its search replies can still play anywhere.</p>
+        <p id="analysisSpoilerNotice" class="analysis-spoiler-notice" role="status" aria-live="polite" hidden>To see the recommended next moves on the board, check “Show recommended next moves on board (spoiler)” below.</p>
+        <label class="check analysis-recommendations-option" title="Show or hide KataGo’s recommended next moves on the board. Turn this on to reveal the next-move suggestions after Analyze last move or Analyze area; it can spoil the next move."><input id="showRecommendedMoves" type="checkbox"> Show recommended next moves on board (spoiler)</label>
+        <div class="analysis-engine-row">
+          <label for="analysisEngine">Evaluate with
+            <select id="analysisEngine" aria-label="KataGo engine used for analysis">
+              <option value="b6c96" selected>KataGo B6/C96 · default</option>
+              <option value="b10c128" disabled>KataGo B10/C128 · download in Networks first</option>
+              <option value="tf3b11c768" disabled>KataGo TF3 B11/C768 · download in Networks first</option>
+              <option value="b18c384nbt" disabled>KataGo B18/C384 NBT · download in Networks first</option>
+              <option value="b20c256" disabled>KataGo B20/C256 · download in Networks first</option>
+              <option value="b28c512nbt" disabled>KataGo B28/C512 NBT · download in Networks first</option>
+              <option value="b40c768nbt" disabled>KataGo B40/C768 NBT · download in Networks first</option>
+            </select>
+          </label>
+        </div>
+        <div class="analysis-visits-row">
+          <label for="analysisVisits">Analysis visits</label>
+          <input id="analysisVisits" type="number" min="1" max="100000" step="1" value="250">
+        </div>
+        <p class="note analysis-independence-note">Independent of the engine used to play.</p>
+        <div id="analysisSummary" class="analysis-summary">No analysis yet.</div>
+        <div id="winrateBlock">
+          <div class="section-heading"><h3 id="winrateHeading">Black win probability</h3><span class="info-help"><button class="info-icon" type="button" aria-label="About the win-probability timeline" aria-describedby="winrateInfoText">i</button><span id="winrateInfoText" class="info-tooltip" role="tooltip">Each dot is a saved KataGo evaluation after that move; its color shows which player made the move. The line joins the saved evaluations, so it can pass across moves that have not been analyzed—those moves have no dot. The vertical axis is win probability. In a Human-versus-engine game the graph follows the human player’s color; otherwise it shows Black’s chance. Click a dot to review that position, or drag across the graph to select moves for analysis. Human SL chooses moves but does not calculate win probability; the selected KataGo network does the analysis.</span></span></div>
+          <canvas id="winrateGraph" width="640" height="210" aria-label="Win probability by move"></canvas>
+        </div>
+        <div id="scoreLeadBlock">
+          <div class="section-heading"><h3 id="scoreLeadHeading">Estimated point lead</h3><span class="info-help"><button class="info-icon" type="button" aria-label="About estimated point lead" aria-describedby="scoreLeadInfoText">i</button><span id="scoreLeadInfoText" class="info-tooltip" role="tooltip">This is KataGo’s estimated final score advantage in points from the perspective named in the heading. A positive value means that side is ahead; a negative value means it is behind. Each dot is a saved estimate after a move; moves without an estimate have no dot. The line joins saved estimates across those gaps. This is a search estimate, not the final score or a territory map, and it can be less reliable when only a few positions have been analyzed or when an imported photo has no earlier game history.</span></span></div>
+          <canvas id="scoreLeadGraph" width="640" height="190" aria-label="Estimated point lead by move"></canvas>
+          <div class="analysis-range-controls"><span id="analysisSelectionSummary" hidden></span><button id="cancelMoveRange" type="button" hidden>Cancel selection</button></div>
+        </div>
+        <label class="check" title="Show or hide the numbers beside recommended-move markers. KataGo labels include visits, estimated point loss and win chance; Human SL labels show policy probability."><input id="showHeatmap" type="checkbox" checked> Show visit / policy labels</label>
+        <p id="analysisNote" class="note">KataGo circles show visits, estimated score gap and side-to-move win probability.</p>
+        <div class="territory-control"><div class="territory-action-row"><button id="territoryEstimate" type="button" title="Run KataGo ownership analysis for the current position. Empty points are marked by the color that KataGo estimates controls them; stronger markers mean greater confidence.">Estimate territory ownership</button><span class="info-help"><button class="info-icon" type="button" aria-label="About territory ownership markers" aria-describedby="territoryNote">i</button><span id="territoryNote" class="info-tooltip" role="tooltip">Runs a local KataGo search and displays ownership as white/black circles. High-contrast black/white circles show owned empty points; stronger opacity and a slightly larger circle indicate higher ownership confidence. If the search snapshot omits ownership, the same network's direct neural ownership head is evaluated automatically.</span></span></div></div>
+      </section>
+
+      <section class="panel" id="moveTreePanel">
+        <div class="section-heading"><h2>Move tree</h2><span class="info-help"><button class="info-icon" type="button" aria-label="About the move tree" aria-describedby="moveTreeInfoText">i</button><span class="info-tooltip" id="moveTreeInfoText" role="tooltip">Each circle is a move, and its number is the move number in that variation. The outlined triangle is the starting position. Click any circle to show the board after that move. The first continuation remains on a straight line; alternative variations branch downward. If the tree is wider than the panel, scroll horizontally inside it.</span></span></div>
+        <div id="variationTree" class="variation-tree" role="tree" aria-label="Game variations"></div>
+      </section>
+    </aside>
+  </div>
+</main>
+<button id="distractionExit" class="distraction-exit-button" type="button" hidden aria-label="Exit distraction-free mode">Exit</button>
+<div id="holdPassCenter" class="hold-pass-center" hidden role="status" aria-live="off" aria-label="Hold to pass progress">
+  <strong>Hold to Pass</strong>
+  <div class="hold-pass-center-track"><span id="holdPassCenterFill"></span></div>
+</div>
+<footer id="footer">Local static application · GPL-3.0-or-later · Browser KataGo runs on this device</footer>
+<script type="module" src="app.mjs"></script>
+</body>
+</html>

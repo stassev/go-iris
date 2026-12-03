@@ -1,0 +1,5 @@
+# Copyright (C) 2026 Svetlin Tassev. SPDX-License-Identifier: GPL-3.0-or-later
+# Optional checkpoint-to-ONNX export and numerical graph verification.
+# Install in the same CPU PyTorch environment used by this repository.
+onnx>=1.16.0
+onnxruntime>=1.18.0

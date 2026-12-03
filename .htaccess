@@ -1,0 +1,23 @@
+# Copyright (C) 2026 Svetlin Tassev. SPDX-License-Identifier: GPL-3.0-or-later
+# Apache/shared-hosting response headers for threaded Browser KataGo.
+# These directives are scoped to the directory containing this file and all
+# descendants (for example, /go-iris/site-play/ and /go-iris/site-browser/).
+
+<IfModule mod_headers.c>
+  Header always set Cross-Origin-Opener-Policy "same-origin"
+  Header always set Cross-Origin-Embedder-Policy "require-corp"
+  Header always set Cross-Origin-Resource-Policy "same-origin"
+  Header always set X-Content-Type-Options "nosniff"
+
+  # Refresh hand-authored browser modules and manifests after an upload; the
+  # application itself owns verified model caching in the browser.
+  <FilesMatch "\.(html|js|mjs|json)$">
+    Header always set Cache-Control "no-store, max-age=0"
+  </FilesMatch>
+</IfModule>
+
+<IfModule mod_mime.c>
+  AddType application/wasm .wasm
+  AddType text/javascript .mjs
+  AddType application/javascript .js
+</IfModule>

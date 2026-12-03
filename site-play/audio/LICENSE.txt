@@ -1,0 +1,14 @@
+Go Board Fellow coordinate announcement audio
+Copyright (C) 2026 Svetlin Tassev
+SPDX-License-Identifier: GPL-3.0-or-later
+
+These short English coordinate/status utterances were generated for this project
+with eSpeak 1.48.15 (English US voice data), a GPL-3.0-or-later text-to-speech
+program. The eSpeak maintainer has stated that the GPL does not extend to generated
+speech WAV output (see https://sourceforge.net/p/espeak/discussion/538920/thread/c6944a60/). These project-created WAV clips are distributed as part
+of Go-Board-Fellow-NN under the project's GPL-3.0-or-later license. The accompanying generator is
+`tools/generate_coordinate_audio.py`; regenerate the clips with eSpeak NG or
+eSpeak installed.
+
+No downloaded voice recordings, music, commercial audio, or user recordings
+are included. The coordinate alphabet omits I, matching Go board notation.
