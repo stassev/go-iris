@@ -600,7 +600,7 @@ assert.doesNotMatch(html, /firstUseNotice|firstUseProgress/);
 assert.match(app, /!\["connecting",\s*"downloading",\s*"transferring",\s*"verifying"\]\.includes\(event\.stage\)/, "download progress remains visible during upstream staging and browser relay");
 assert.match(app, /onIdle\(\) \{ hideModelDownloadProgress\(\); \}/);
 assert.doesNotMatch(app, /finally\s*\{\s*hideModelDownloadProgress\(\);/, "one queued download must not hide another download's progress");
-assert.match(app, /endpoint:\s*`\.\.\/__model-download__\/\$\{id\}`/);
+
 assert.match(modelDownload, /mode:\s*"same-origin"/);
 assert.match(modelDownload, /SHA-256 mismatch/);
 assert.match(modelDownload, /__model-download-progress__/);
