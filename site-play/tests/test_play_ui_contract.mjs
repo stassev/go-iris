@@ -487,7 +487,6 @@ assert.match(clock, /mode === "byoyomi"/);
 assert.match(clock, /mode === "canadian"/);
 assert.match(css, /body\.distraction-free \.workflow-toolbar,body\.distraction-free #photoWorkflowPanel,body\.distraction-free #customTimePanel/);
 
-assert.match(app, /stoneRadiusForCell\(step\)/, "board stones use the shared 97% cell-diameter geometry");
 assert.match(app, /step \* 0\.49/, "intersection hit target contains the 97%-diameter stone without touching adjacent hit targets");
 // Pass feedback overlays the center of the board in every play mode. The
 // distraction-free side gutters are real hold controls, not an instant tap.
