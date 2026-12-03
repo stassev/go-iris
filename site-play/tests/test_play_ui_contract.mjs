@@ -8,6 +8,7 @@ const physical = await readFile(new URL("../physical-board.mjs", import.meta.url
 const modelDownload = await readFile(new URL("../model-download.mjs", import.meta.url), "utf8");
 const css = await readFile(new URL("../styles.css", import.meta.url), "utf8");
 const clock = await readFile(new URL("../game-clock.mjs", import.meta.url), "utf8");
+const distractionExitGesture = await readFile(new URL("../distraction-exit-gesture.mjs", import.meta.url), "utf8");
 const engine = await readFile(new URL("../lib/browser-katago.mjs", import.meta.url), "utf8");
 const patcher = await readFile(new URL("../../tools/patch_katago_webgpu.py", import.meta.url), "utf8");
 const browserBuild = await readFile(new URL("../../tools/build_browser_katago.sh", import.meta.url), "utf8");
@@ -494,6 +495,14 @@ assert.match(app, /passToastTimer = setTimeout\(hideBoardPassToast, plan\.durati
 assert.match(app, /durationMs: 1100/);
 assert.match(app, /player\(node\.nextColor\) !== "human"/, "hold-to-pass is available only to the locally controlled human player");
 assert.match(app, /holdPassGate\.acquire\(handle\)/, "a single hold gate prevents overlap across both gutters");
+assert.ok(css.includes("touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent"),
+  "mobile pass gutters disable native touch callouts, selection and tap highlighting");
+assert.ok(app.includes('function suppressHoldPassContextMenu(event) {') &&
+  app.includes('if (!distractionFree || !event.target?.closest?.(".hold-pass-handle")) return;') &&
+  app.includes('event.preventDefault();') && app.includes('event.stopPropagation();'),
+  "a capture-phase handler prevents Android long-press context menus over pass gutters");
+assert.ok(app.includes('document.addEventListener("contextmenu", suppressHoldPassContextMenu, true);'),
+  "context menus are intercepted before the browser's default handling");
 assert.match(app, /Keep the lock through completion until release/, "a completed hold remains locked until pointerup/keyup");
 assert.match(app, /requestAnimationFrame\(animate\)/);
 assert.match(app, /function canHoldToPass\(\)/);
@@ -507,13 +516,19 @@ assert.doesNotMatch(app, /Press and hold the black margin beside the board to pa
 assert.match(app, /Press Start AI button to begin play\./);
 assert.match(app, /AI is paused\. Use Start AI or Resume AI to continue\./);
 assert.match(app, /const AI_RESUMED_BOARD_NOTICE = "AI resumed\."/);
-assert.match(app, /const AI_ACTIVE_BOARD_NOTICE = "AI is active\."/);
-assert.match(app, /autoAiPaused \? AI_PAUSED_BOARD_NOTICE : AI_ACTIVE_BOARD_NOTICE/);
+assert.ok(app.includes('const DISTRACTION_FREE_GUIDANCE_NOTICE = "Press and hold either black margin beside the orange board to pass. Press Esc or swipe on the orange board to reveal Exit.";'));
+assert.ok(app.includes("function distractionFreeEntryNotice() {") && app.includes("return DISTRACTION_FREE_GUIDANCE_NOTICE;") && app.includes("Press Esc or swipe on the orange board to reveal Exit."));
+assert.ok(app.includes('return `${AI_PAUSED_BOARD_NOTICE} Press Esc or swipe on the orange board to reveal Exit.`;'), "paused AI keeps its original wording and appends both exit methods");
+assert.ok(!app.includes("isMobileTouchDevice") && !app.includes("minimumPressMs"));
+assert.ok(app.includes("const notice = distractionFreeEntryNotice();"));
+assert.doesNotMatch(app, /AI_ACTIVE_BOARD_NOTICE/);
 assert.match(app, /showBoardNotice\(AI_PAUSED_BOARD_NOTICE\)/);
 assert.match(app, /showBoardNotice\(AI_RESUMED_BOARD_NOTICE\)/);
 assert.match(app, /function showBoardNotice\(message, durationMs = 4200\)[\s\S]*?ui\.boardPassToastText\.textContent = String\(message\)[\s\S]*?ui\.boardPassToast\.hidden = false/,
   "AI state notices use the same centered board toast as pass feedback");
 assert.match(app, /Press and hold either black side margin to pass\./);
+assert.match(css, /body\.distraction-free #boardStage #board\{[^}]*touch-action:none;[^}]*user-select:none/,
+  "the orange board owns touch gestures in distraction-free mode so Android does not cancel the swipe for page navigation");
 assert.match(css, /body\.distraction-free #boardStage\{position:relative;display:grid;grid-template-columns:clamp\(18px,2vw,26px\) minmax\(0,1fr\) clamp\(18px,2vw,26px\)/,
   "distraction-free board stage reserves pass-control gutters outside its center column");
 assert.match(css, /body\.distraction-free \.hold-pass-handle\{display:block/);
@@ -557,6 +572,14 @@ assert.match(css, /board-pass-toast[^{]*\{[^}]*position:absolute/);
 assert.match(html, /id="holdPassCenter"[^>]*hidden/);
 assert.match(css, /\.hold-pass-center\{[^}]*position:fixed[^}]*left:50%[^}]*top:50%/);
 assert.match(css, /\.hold-pass-center-track>span\{[^}]*width:0/);
+assert.ok(html.includes('<button id="distractionExit" class="distraction-exit-button" type="button" hidden aria-label="Exit distraction-free mode">Exit</button>'));
+assert.ok(css.includes(".distraction-exit-button{") && css.includes("env(safe-area-inset-top"));
+assert.ok(app.includes('import { createDistractionExitGesture } from "./distraction-exit-gesture.mjs";'));
+assert.ok(app.includes("createDistractionExitGesture({ minimumPressMs: 180, minimumDistancePx: 42 })"));
+assert.ok(app.includes("function bindMobileDistractionExitGesture()") && app.includes('document.addEventListener("pointerdown"') && app.includes('document.addEventListener("pointermove"'));
+assert.ok(app.includes("mobileDistractionExitGesture.end(event.pointerId)"));
+assert.ok(app.includes('ui.distractionExit.addEventListener("click", () => toggleDistraction(false));'));
+assert.ok(distractionExitGesture.includes("minimumPressMs") && distractionExitGesture.includes("minimumDistancePx"));
 
 assert.match(html, /<select id="threads">[\s\S]*?<option selected>8<\/option>/, "eight threads is the visible default");
 assert.match(app, /PROFILE_SCHEMA_VERSION = "seat-specific-engine-profiles-v1"/);
