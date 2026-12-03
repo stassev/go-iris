@@ -61,7 +61,7 @@ export function updateDistractionFreePan(gesture, {
 }) {
   if (!gesture || typeof gesture !== "object") throw new TypeError("pan gesture is required.");
   const p = point(current, "point");
-  const r = viewportRect({ left: 0, top: 0, ...viewport });
+  const r = rect({ left: 0, top: 0, ...viewport });
   const base = finite(fitSize, "fitSize");
   const scale = finite(zoom, "zoom");
   const threshold = finite(movementThresholdPx, "movementThresholdPx");
@@ -82,7 +82,7 @@ export function updateDistractionFreePan(gesture, {
 
 /** True only when the enlarged board actually overflows the visible viewport. */
 export function distractionFreeBoardCanPan({ viewport, fitSize, zoom = MIN_DISTRACTION_FREE_ZOOM }) {
-  const r = viewportRect({ left: 0, top: 0, ...viewport });
+  const r = rect({ left: 0, top: 0, ...viewport });
   const boardSize = finite(fitSize, "fitSize") * finite(zoom, "zoom");
   if (boardSize <= 0) throw new RangeError("fitSize and zoom must produce a positive board size.");
   return boardSize > r.width + 1 || boardSize > r.height + 1;
