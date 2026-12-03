@@ -70,32 +70,46 @@ const sha256 = createHash("sha256").update(gzip).digest("hex");
 
 {
   // Local development must keep using the Python server's staged dynamic relay.
+  // Give the test the same origin/base path as tools/serve_play_site.py:
+  // site-play/ is served below the root-level __model-download__ routes.
   const cache = memoryCache();
   const dynamic = {
     label: "Local TF3 fixture", dynamicIntegrity: true, maxBytes: 1_000_000,
     format: "katago-binary-gzip", minDecompressedBytes: 100, maxDecompressedBytes: 1_000_000,
   };
-  const result = await downloadVerifiedModel({
-    id: "tf3b11c768", meta: dynamic,
-    cache, cacheKey: "http://127.0.0.1:8766/site-play/__model-cache__/weights/tf3-local.gz",
-    endpoint: "../__model-download__/tf3b11c768",
-    fetchImpl: async url => {
-      const pathname = new URL(url).pathname;
-      if (pathname === "/__model-download__/tf3b11c768")
-        return Response.json({ jobId: "0123456789abcdefghijklmnopqrstuv" }, { status: 202 });
-      if (pathname.startsWith("/__model-download-progress__/"))
-        return Response.json({
-          status: "complete", bytes: gzip.length, sha256, format: "katago-binary-gzip", source: "official",
-        });
-      if (pathname.startsWith("/__model-download-file__/"))
-        return new Response(gzip, { headers: {
-          "Content-Length": String(gzip.length), "X-Model-Bytes": String(gzip.length),
-          "X-Model-SHA256": sha256, "X-Model-Format": "katago-binary-gzip",
-        } });
-      if (pathname.startsWith("/__model-download-cleanup__/")) return Response.json({ cleaned: true });
-      throw new Error(`Unexpected local relay URL: ${url}`);
-    },
-  });
+  const hostedLocation = globalThis.location;
+  const hostedBaseURI = globalThis.document.baseURI;
+  globalThis.location = new URL("http://127.0.0.1:8766/site-play/");
+  globalThis.document.baseURI = globalThis.location.href;
+  let result;
+  try {
+    result = await downloadVerifiedModel({
+      id: "tf3b11c768", meta: dynamic,
+      cache, cacheKey: "http://127.0.0.1:8766/site-play/__model-cache__/weights/tf3-local.gz",
+      endpoint: "../__model-download__/tf3b11c768",
+      fetchImpl: async url => {
+        const target = new URL(url);
+        assert.equal(target.origin, "http://127.0.0.1:8766");
+        const pathname = target.pathname;
+        if (pathname === "/__model-download__/tf3b11c768")
+          return Response.json({ jobId: "0123456789abcdefghijklmnopqrstuv" }, { status: 202 });
+        if (pathname.startsWith("/__model-download-progress__/"))
+          return Response.json({
+            status: "complete", bytes: gzip.length, sha256, format: "katago-binary-gzip", source: "official",
+          });
+        if (pathname.startsWith("/__model-download-file__/"))
+          return new Response(gzip, { headers: {
+            "Content-Length": String(gzip.length), "X-Model-Bytes": String(gzip.length),
+            "X-Model-SHA256": sha256, "X-Model-Format": "katago-binary-gzip",
+          } });
+        if (pathname.startsWith("/__model-download-cleanup__/")) return Response.json({ cleaned: true });
+        throw new Error(`Unexpected local relay URL: ${url}`);
+      },
+    });
+  } finally {
+    globalThis.location = hostedLocation;
+    globalThis.document.baseURI = hostedBaseURI;
+  }
   assert.equal(result.bytes, gzip.length);
   assert.equal(result.sha256, sha256);
   assert.ok(await cache.match("http://127.0.0.1:8766/site-play/__model-cache__/weights/tf3-local.gz"));
