@@ -1,5 +1,5 @@
 # Copyright (C) 2026 Svetlin Tassev. SPDX-License-Identifier: GPL-3.0-or-later
-"""Keep the physical-board image picker usable with Android photo galleries."""
+"""Keep the physical-board image picker usable and its actions clearly named."""
 from html.parser import HTMLParser
 from pathlib import Path
 import re
@@ -41,8 +41,20 @@ def test_existing_image_picker_opens_device_gallery_and_camera_remains_separate(
     assert parser.image_input.get("type") == "file"
     assert "image/*" in parser.image_input.get("accept", "")
     assert "capture" not in parser.image_input
-    assert parser.image_label.strip() == "Analyze image"
+    assert parser.image_label.strip() == "Import image"
     assert "cameraButton" in parser.ids
+
+
+def test_import_action_is_separate_from_the_later_recognition_action():
+    picker_page = (ROOT / "index.html").read_text(encoding="utf-8")
+    play_page = (ROOT.parent / "site-play" / "index.html").read_text(encoding="utf-8")
+
+    assert '<button id="importPhoto" type="button" class="import-image-button"' in play_page
+    assert '>Import image</button>' in play_page
+    assert '<label class="button file" for="imageFile">Import image</label>' in picker_page
+    assert '<button id="processButton" class="primary process" disabled>Detect grid and stones</button>' in picker_page
+    assert picker_page.index('for="imageFile"') < picker_page.index('id="processButton"')
+    assert "Analyze image" not in picker_page
 
 
 def test_selected_image_is_processed_locally_and_picker_can_reselect_same_file():
