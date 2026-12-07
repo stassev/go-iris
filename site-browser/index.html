@@ -24,10 +24,10 @@
   </header>
   <main>
     <section class="panel">
-      <div class="heading"><b>1</b><div><h2>Choose a photograph</h2><p>Upload a photo or use the camera. Camera access requires HTTPS.</p></div></div>
+      <div class="heading"><b>1</b><div><h2>Choose an image</h2><p>Select an existing image from your device, or use the camera. Camera access requires HTTPS.</p></div></div>
       <div class="controls">
-        <label class="button file" for="imageFile">Upload photograph</label>
-        <input id="imageFile" type="file" accept="image/*" capture="environment" hidden>
+        <label class="button file" for="imageFile">Analyze image</label>
+        <input id="imageFile" type="file" accept="image/*" hidden>
         <button id="cameraButton" class="secondary">Use camera</button>
         <label class="select-label" for="cameraSelect">Camera
           <select id="cameraSelect"><option value="">Default / rear camera</option></select>
@@ -60,7 +60,7 @@
             <canvas id="loupeCanvas" width="176" height="176"></canvas>
             <div class="loupe-foot">Crosshair marks the nearest editable point or active drag handle</div>
           </div>
-          <div id="emptyPreview">Upload a board photograph to begin.</div>
+          <div id="emptyPreview">Choose a Go-board image to begin.</div>
         </div>
         <aside>
           <h3>2. Select the board region</h3>

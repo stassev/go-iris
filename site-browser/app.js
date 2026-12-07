@@ -209,7 +209,7 @@ import { resolveOrtWasmPathPrefix } from "./ort-runtime-paths.mjs";
     if(expectedSha&&crypto?.subtle){
       const digest=await crypto.subtle.digest("SHA-256",buffer);
       const hex=Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,"0")).join("");
-      if(hex.toLowerCase()!==String(expectedSha).toLowerCase())throw new Error(`SHA-256 mismatch for ${url}. Re-upload the model file.`);
+      if(hex.toLowerCase()!==String(expectedSha).toLowerCase())throw new Error(`SHA-256 mismatch for ${url}. Replace the model file with a copy matching the expected SHA-256.`);
     }
     return buffer;
   }
@@ -243,7 +243,7 @@ import { resolveOrtWasmPathPrefix } from "./ort-runtime-paths.mjs";
       // Single-thread WASM avoids SharedArrayBuffer / COOP / COEP requirements.
       window.ort.env.wasm.numThreads=1;window.ort.env.wasm.proxy=false;
       const res=await fetch(new URL(manifestUrl,document.baseURI),{cache:"no-cache"});
-      if(!res.ok)throw new Error(`Model manifest missing at ${manifestUrl}. Export your .pt checkpoints and upload site-browser/models/.`);
+      if(!res.ok)throw new Error(`Model manifest missing at ${manifestUrl}. Export your .pt checkpoints into site-browser/models/.`);
       state.manifest=await res.json();
       if(state.manifest.pipeline!=="19.34.3")throw new Error(`Unsupported detector pipeline ${state.manifest.pipeline}; this browser build expects 19.34.3.`);
       if(state.manifest.runtime?.name!=="onnxruntime-web"||String(state.manifest.runtime?.version)!==ORT_VERSION)
@@ -377,7 +377,7 @@ import { resolveOrtWasmPathPrefix } from "./ort-runtime-paths.mjs";
     host:ui.photoBox,loupe:ui.roiLoupe,loupeCanvas:ui.loupeCanvas,loupeLabel:ui.loupeLabel,zoom:4,
     onChange:onManualGridChanged,
   });
-  ui.imageFile.addEventListener("change",e=>loadFile(e.target.files?.[0]));
+  ui.imageFile.addEventListener("change",e=>{const file=e.target.files?.[0];e.target.value="";if(file)loadFile(file);});
   ui.undoRoi.addEventListener("click",()=>{state.roiPoints.pop();state.wholePhoto=false;state.selecting=true;roiEditor.render();updateRoiControls();});
   ui.clearRoi.addEventListener("click",()=>{state.roiPoints=[];state.wholePhoto=false;state.selecting=true;roiEditor.render();updateRoiControls();});
   ui.useWholePhoto.addEventListener("click",()=>{state.roiPoints=[];state.wholePhoto=true;state.selecting=false;roiEditor.render();updateRoiControls();});
