@@ -143,6 +143,28 @@ def run_interaction_test(page, image_file: Path, *, frontend: str):
     }""")
     assert lens_center[3] > 240 and min(lens_center[:3]) > 190, lens_center
 
+    # At an image edge the source crop shifts inward to remain within the
+    # photograph. The target crosshair must shift by the same amount rather
+    # than falsely staying at the centre of the loupe.
+    for edge, fx, fy in (
+        ("left", .02, .50),
+        ("right", .98, .50),
+        ("top", .50, .02),
+        ("bottom", .50, .98),
+    ):
+        page.mouse.move(box["x"] + box["width"] * fx, box["y"] + box["height"] * fy)
+        page.wait_for_function("!document.querySelector('#roiLoupe').hidden")
+        cursor = json.loads(page.locator("#roiLoupe").get_attribute("data-roi-preview-cursor"))
+        assert len(cursor) == 2, (edge, cursor)
+        if edge == "left":
+            assert cursor[0] < 88 - 12, (edge, cursor)
+        elif edge == "right":
+            assert cursor[0] > 88 + 12, (edge, cursor)
+        elif edge == "top":
+            assert cursor[1] < 88 - 12, (edge, cursor)
+        else:
+            assert cursor[1] > 88 + 12, (edge, cursor)
+
     # Drag a handle and prove that the original point count stays at four.
     first = coords[0]
     old_x = box["x"] + first[0] * box["width"] / 1200

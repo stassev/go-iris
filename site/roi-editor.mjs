@@ -150,9 +150,13 @@ export function createRoiEditor({
     if (!point || !getImage()) { hideLoupe(); return; }
     const image = getImage();
     const rect = imageCanvas.getBoundingClientRect();
-    const sourcePerCss = imageCanvas.width / Math.max(1, rect.width);
-    const sourceW = loupeWidth / zoom * sourcePerCss;
-    const sourceH = loupeHeight / zoom * sourcePerCss;
+    // Keep the loupe's horizontal and vertical zoom consistent with the
+    // displayed canvas dimensions, then shift its source window at image edges.
+    // The target must move within this shifted window; it is not always at centre.
+    const sourcePerCssX = imageCanvas.width / Math.max(1, rect.width);
+    const sourcePerCssY = imageCanvas.height / Math.max(1, rect.height);
+    const sourceW = Math.min(imageCanvas.width, loupeWidth / zoom * sourcePerCssX);
+    const sourceH = Math.min(imageCanvas.height, loupeHeight / zoom * sourcePerCssY);
     const sx = clamp(point[0] - sourceW / 2, 0, Math.max(0, imageCanvas.width - sourceW));
     const sy = clamp(point[1] - sourceH / 2, 0, Math.max(0, imageCanvas.height - sourceH));
     loupeCtx.clearRect(0, 0, loupeWidth, loupeHeight);
@@ -160,8 +164,12 @@ export function createRoiEditor({
     loupeCtx.imageSmoothingQuality = "high";
     loupeCtx.drawImage(imageCanvas, sx, sy, sourceW, sourceH, 0, 0, loupeWidth, loupeHeight);
 
-    // A high-contrast crosshair with a centre target marks the exact image point.
-    const cx = loupeWidth / 2, cy = loupeHeight / 2;
+    // The source crop can no longer stay centred on the pointer near a photo
+    // edge. Map the pointer into the shifted crop so the crosshair still marks
+    // the exact selected image coordinate instead of falsely remaining centred.
+    const cx = clamp((point[0] - sx) * loupeWidth / sourceW, 0, loupeWidth);
+    const cy = clamp((point[1] - sy) * loupeHeight / sourceH, 0, loupeHeight);
+    loupe.dataset.roiPreviewCursor = JSON.stringify([cx, cy]);
     loupeCtx.save();
     loupeCtx.lineCap = "square";
     loupeCtx.lineWidth = 4;
